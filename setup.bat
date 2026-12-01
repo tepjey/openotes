@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
-echo === Lecture Notes Setup ===
+echo === openotes Setup ===
 
 set "PY_CMD="
 where py >nul 2>&1
@@ -63,5 +63,5 @@ if errorlevel 1 (
     echo        Install via: winget install Gyan.FFmpeg
 )
 
-echo Setup complete! Run run.bat to start Lecture Notes.
+echo Setup complete! Run run.bat to start openotes.
 if "%~1" neq "--no-pause" pause

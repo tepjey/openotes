@@ -25,7 +25,7 @@ from .jobs import get_manager
 from .pipeline import kind_of
 
 config.ensure_path()
-app = FastAPI(title="Lecture Notes")
+app = FastAPI(title="openotes")
 app.mount("/static", StaticFiles(directory=str(config.STATIC)), name="static")
 
 _status_cache: dict = {"t": 0, "v": None}

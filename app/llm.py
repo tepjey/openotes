@@ -82,7 +82,7 @@ def openrouter_complete(system: str, prompt: str, images: list[Path], model: str
         body["reasoning"] = {"effort": effort}
         body["provider"] = {"require_parameters": True}
         body.pop("temperature")
-    headers = {"Authorization": f"Bearer {api_key}", "X-Title": "Lecture Notes"}
+    headers = {"Authorization": f"Bearer {api_key}", "X-Title": "openotes"}
     last = ""
     for attempt in range(4):
         try:

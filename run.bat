@@ -1,5 +1,5 @@
 @echo off
-rem Lecture Notes - starts the local server and opens the browser.
+rem openotes - starts the local server and opens the browser.
 cd /d "%~dp0"
 set PATH=%APPDATA%\npm;%LOCALAPPDATA%\Microsoft\WinGet\Links;%PATH%
 set PYTHONIOENCODING=utf-8

@@ -1,4 +1,4 @@
-# Lecture Notes
+# openotes
 
 Turns YouTube videos, local video/audio recordings, and lecture slides (`.pptx` / `.pdf`) into organised study notes (Markdown, PDF, Word). Runs locally on your PC; only the AI synthesis/vision step talks to Claude or OpenRouter.
 
@@ -21,8 +21,8 @@ Turns YouTube videos, local video/audio recordings, and lecture slides (`.pptx` 
 Clone the repository and double-click **`run.bat`** (or run **`setup.bat`** first):
 
 ```powershell
-git clone <your-repo-url>
-cd LectureNotesApp
+git clone https://github.com/tepjey/openotes.git
+cd openotes
 .\setup.bat
 .\run.bat
 ```
