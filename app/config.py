@@ -68,7 +68,7 @@ DEFAULTS = {
     "claude_effort": "default",          # default | low | medium | high | xhigh | max
     "vision_backend": "cloud",           # cloud (same provider) | off
     "transcript_mode": "parakeet",       # parakeet | captions | auto
-    "asr_model": "parakeet-v2",          # key of ASR_MODELS
+    "asr_model": "parakeet-v3",          # key of ASR_MODELS
     "output_mode": "auto",               # auto (AI suggests, you approve) | any key of prompts.MODES
     "timestamps": True,                  # time prefixes in the "What happened" timeline
     "detail": "standard",                # concise | standard | detailed
