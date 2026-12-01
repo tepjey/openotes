@@ -8,7 +8,7 @@ import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data"
+DATA = Path(os.environ.get("OPENOTES_DATA_DIR") or (ROOT / "data"))
 JOBS = DATA / "jobs"
 MODELS = ROOT / "models"
 STATIC = ROOT / "static"
@@ -50,14 +50,16 @@ for p in (DATA, JOBS, MODELS):
     p.mkdir(parents=True, exist_ok=True)
 
 DEFAULTS = {
-    "provider": "openrouter",            # openrouter | claude_cli
-    "claude_model": "sonnet",            # alias or full model id for `claude --model`
+    "provider": "local",                 # openrouter | local
+    "local_url": "http://127.0.0.1:11434/v1",
+    "local_model": "gemma3:12b",
+
     "openrouter_api_key": "",
-    "openrouter_model": "openai/gpt-6.1-terra",
+    "openrouter_model": "deepseek/deepseek-v4.1-flash-1017",
     "openrouter_effort": "medium",       # default | none | minimal | low | medium | high | xhigh | max
-    "claude_effort": "default",          # default | low | medium | high | xhigh | max
+
     "vision_backend": "cloud",           # cloud (same provider) | off
-    "transcript_mode": "parakeet",       # parakeet | captions | auto
+    "transcript_mode": "auto",           # auto | parakeet | captions
     "asr_model": "parakeet-v3",          # key of ASR_MODELS
     "output_mode": "auto",               # auto (AI suggests, you approve) | any key of prompts.MODES
     "timestamps": True,                  # time prefixes in the "What happened" timeline
@@ -74,7 +76,6 @@ DEFAULTS = {
 _lock = threading.Lock()
 EFFORT_LEVELS = {
     "openrouter_effort": ("default", "none", "minimal", "low", "medium", "high", "xhigh", "max"),
-    "claude_effort": ("default", "low", "medium", "high", "xhigh", "max"),
 }
 
 
@@ -86,6 +87,9 @@ def load_settings() -> dict:
                 s.update(json.loads(SETTINGS_FILE.read_text(encoding="utf-8")))
             except Exception:
                 pass
+        if s.get("provider") not in ("openrouter", "local"):
+            s["provider"] = DEFAULTS["provider"]
+
         return s
 
 
@@ -118,6 +122,8 @@ def public_settings() -> dict:
 def _first_existing(*paths: str) -> str | None:
     for p in paths:
         if p and Path(p).exists():
+
+
             return str(p)
     return None
 
@@ -145,11 +151,11 @@ def find_browser() -> str | None:
     ) or shutil.which("msedge") or shutil.which("chrome")
 
 
-def find_claude() -> str | None:
-    found = shutil.which("claude") or shutil.which("claude.cmd")
-    if found:
-        return found
-    return _first_existing(str(Path(os.environ.get("APPDATA", "")) / "npm" / "claude.cmd"))
+
+
+
+
+
 
 
 def ensure_path() -> None:

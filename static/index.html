@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>openotes</title>
-<link rel="icon" type="image/png" href="/static/feather-logo.png">
-<link rel="stylesheet" href="/static/style.css?v=12">
+<link rel="icon" type="image/png" href="/static/feather-logo.png?v=3">
+<link rel="stylesheet" href="/static/style.css?v=41">
 </head>
 <body>
 <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
@@ -14,149 +14,165 @@
   <symbol id="icon-chat" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.5-3A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 11.5h7"/></symbol>
   <symbol id="icon-sliders" viewBox="0 0 24 24"><path d="M4 7h2m4 0h10M4 17h10m4 0h2"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></symbol>
   <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 11h16"/></symbol>
-  <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></symbol>
   <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
   <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M4 20h16"/></symbol>
+  <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="icon-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+  <symbol id="icon-zap" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></symbol>
+  <symbol id="icon-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="icon-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7l10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></symbol>
 </svg>
-<header class="topbar">
-  <div class="brand">
-    <img class="logo" src="/static/feather-logo.png" width="40" height="40" alt="">
-    <span>openotes</span>
+<div class="app-shell">
+<aside class="sidebar" id="sidebar" aria-label="Sidebar">
+  <div class="sidebar-top">
+    <div class="brand">
+      <img class="logo" src="/static/feather-logo.png?v=3" width="36" height="36" alt="">
+      <span>openotes</span>
+    </div>
+    <div class="side-search-wrap">
+      <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg>
+      <input id="side-search" type="search" placeholder="Search recent notes…" aria-label="Search recent notes" autocomplete="off">
+    </div>
+    <nav class="top-nav side-nav" aria-label="Workspace">
+      <button data-tab="new" class="active" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-grid"/></svg>New note</button>
+      <button data-tab="history"><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg>History</button>
+      <button data-tab="chat"><svg class="icon" aria-hidden="true"><use href="#icon-chat"/></svg>Chat</button>
+      <button data-tab="settings"><svg class="icon" aria-hidden="true"><use href="#icon-sliders"/></svg>Settings</button>
+    </nav>
   </div>
-  <nav class="top-nav" aria-label="Workspace">
-    <button data-tab="new" class="active" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-grid"/></svg>Overview</button>
-    <button data-tab="history"><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg>History</button>
-    <button data-tab="chat"><svg class="icon" aria-hidden="true"><use href="#icon-chat"/></svg>Chat</button>
-    <button data-tab="settings"><svg class="icon" aria-hidden="true"><use href="#icon-sliders"/></svg>Settings</button>
-  </nav>
-  <div class="date-pill"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg><span id="today"></span></div>
+  <div class="side-recent">
+    <div class="side-recent-head">
+      <span>Recent notes</span>
+      <button id="recent-all" class="round-action" type="button" aria-label="Open history" title="Open history"><svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
+    </div>
+    <div id="recent-notes" class="recent-list">
+      <p class="hint">Loading recent notes…</p>
+    </div>
+  </div>
+  <div class="sidebar-foot">
+    <button id="system-pill" class="sys-pill" type="button" title="Open Settings &amp; System check">
+      <span class="sys-dot" aria-hidden="true"></span>
+      <span id="system-pill-text">Checking system…</span>
+    </button>
+  </div>
+</aside>
+
+<div class="workspace">
+<header class="topbar">
+  <div class="topbar-left">
+    <button id="menu-toggle" class="icon-btn mobile-only" type="button" aria-label="Toggle sidebar"><svg class="icon" aria-hidden="true"><use href="#icon-menu"/></svg></button>
+    <button id="ws-model-pill" class="model-pill" type="button" title="Change AI model">
+      <span class="model-pill-dot" aria-hidden="true"></span>
+      <span id="ws-model-label">gemma3:12b</span>
+      <span class="model-pill-chev" aria-hidden="true">▾</span>
+    </button>
+  </div>
+  <div class="topbar-right">
+    <button id="ws-options-btn" class="ghost options-btn" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-sliders"/></svg>Note options</button>
+    <div class="date-pill"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg><span id="today"></span></div>
+  </div>
 </header>
 
 <main>
 <!-- ===================== NEW ===================== -->
 <section id="tab-new" class="tab active" aria-labelledby="overview-heading">
-  <div class="page-heading">
-    <div><h1 class="page-title" id="overview-heading">Overview</h1><p>Turn lectures and slides into organised study notes.</p></div>
+  <div class="hero-stage">
+    <h1 class="hero-title" id="overview-heading">Turn lectures &amp; slides<br><span>How Can I Help You Study?</span></h1>
   </div>
-  <dl class="card status-strip" aria-label="Workspace status">
-    <div><dt>Graphics</dt><dd id="overview-gpu">Checking…</dd></div>
-    <div><dt>Default AI</dt><dd id="overview-ai">Checking…</dd></div>
-    <div><dt>Transcription</dt><dd id="overview-transcription">Checking…</dd></div>
-    <div><dt>Local tools</dt><dd id="overview-tools">Checking…</dd></div>
-  </dl>
-  <nav class="shortcut-rail" aria-label="Overview shortcuts">
-    <a href="#sources" aria-label="Lecture sources" title="Lecture sources"><svg class="icon" aria-hidden="true"><use href="#icon-upload"/></svg></a>
-    <a href="#generation-options" aria-label="Note options" title="Note options"><svg class="icon" aria-hidden="true"><use href="#icon-sliders"/></svg></a>
-    <a href="#export-options" aria-label="Export options" title="Export options"><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg></a>
-  </nav>
-  <div class="workspace-grid">
-    <section id="sources" class="card composer" aria-labelledby="sources-heading">
-      <h2 id="sources-heading">Lecture sources</h2>
-      <p class="card-intro">Add a recording, YouTube link or slide deck to get started.</p>
-      <div class="row2 source-fields">
-        <div>
-          <label for="urls">YouTube links</label>
-          <textarea id="urls" rows="3" placeholder="Paste one link per line…"></textarea>
+
+  <section id="sources" class="card prompt-box" aria-label="Create study notes">
+    <input id="title" class="prompt-title" placeholder="Title (optional) — auto-named if left blank">
+    <textarea id="urls" rows="2" placeholder="Paste YouTube, Shorts, Instagram Reels, or TikTok links (one per line)…"></textarea>
+    <button id="drop" class="drop drop-box" type="button">
+      <svg class="icon" aria-hidden="true"><use href="#icon-upload"/></svg>
+      <div class="drop-box-text">
+        <strong>Drop one or multiple files here, or click to browse</strong>
+        <span class="hint">Video: MP4, MKV, WEBM, MOV, AVI, M4V · Audio: MP3, WAV, M4A, AAC, FLAC, OGG, OPUS · Slides &amp; Docs: PPTX, PDF</span>
+      </div>
+    </button>
+    <ul id="filelist" class="filelist"></ul>
+    <div id="startmsg" class="msg" role="status"></div>
+    <input id="files" type="file" multiple hidden
+      accept=".mp4,.mkv,.webm,.mov,.avi,.m4v,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus,.pptx,.pdf">
+    <div class="prompt-toolbar">
+      <div class="prompt-tools">
+        <button id="lang-pill" class="tool-chip" type="button" data-lp-for="o_language" title="Transcription &amp; notes language">
+          <svg class="icon" aria-hidden="true"><use href="#icon-globe"/></svg>
+          <span id="lang-pill-text">English</span>
+          <span aria-hidden="true">▾</span>
+        </button>
+        <label class="switch-chip" title="Let AI pick the best note format or choose manually">
+          <input type="checkbox" id="auto-format-toggle" checked>
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>Auto format</span>
+        </label>
+        <div id="inline-mode-wrap" class="inline-mode-wrap hidden">
+          <select id="inline_mode" aria-label="Choose note format">
+            <option value="lecture_notes">Lecture notes</option>
+            <option value="lecture_summary">Lecture summary</option>
+            <option value="meeting_minutes">Meeting minutes</option>
+            <option value="instructions_assignments">Instructions &amp; assignments</option>
+            <option value="workshop_walkthrough">Workshop &amp; walkthrough</option>
+          </select>
         </div>
-        <div>
-          <div class="field-label">Lecture files</div>
-          <button id="drop" class="drop" type="button">
-            <svg class="icon" aria-hidden="true"><use href="#icon-upload"/></svg>
-            <strong>Drop files or browse</strong>
-            <span class="hint">Video, audio, PowerPoint or PDF</span>
-          </button>
-          <input id="files" type="file" multiple hidden
-            accept=".mp4,.mkv,.webm,.mov,.avi,.m4v,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus,.pptx,.pdf">
+        <button id="options-trigger" class="tool-chip" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#icon-sliders"/></svg>
+          <span>Options</span>
+        </button>
+      </div>
+      <div class="prompt-submit">
+        <div class="launch-meta">
+          <span id="launch-summary" class="launch-summary">Local AI · Parakeet v3 · Standard · MD</span>
         </div>
+        <button id="start" class="primary" disabled>Generate notes <span class="button-arrow" aria-hidden="true"><svg class="icon"><use href="#icon-arrow"/></svg></span></button>
       </div>
-      <ul id="filelist" class="filelist"></ul>
-      <div class="composer-foot">
-        <div id="startmsg" class="msg" role="status"></div>
-        <button id="start" class="primary">Generate notes <span class="button-arrow" aria-hidden="true"><svg class="icon"><use href="#icon-arrow"/></svg></span></button>
-      </div>
-    </section>
-
-    <section class="card activity" aria-labelledby="activity-heading">
-      <div class="jobhead"><h2 id="activity-heading">Note activity</h2><button class="round-action" type="button" aria-label="Open history" title="Open history"><svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button></div>
-      <div class="activity-chart"><div id="activity-ring" aria-hidden="true"></div><div><strong id="activity-total">—</strong><span>Note jobs</span></div></div>
-      <dl class="activity-legend">
-        <div><dt>Completed</dt><dd id="activity-done">—</dd></div>
-        <div><dt>In progress</dt><dd id="activity-pending">—</dd></div>
-        <div><dt>Failed or cancelled</dt><dd id="activity-other">—</dd></div>
-      </dl>
-    </section>
-
-    <section id="generation-options" class="card" aria-labelledby="generation-heading">
-      <h2 id="generation-heading">Note options</h2>
-      <label for="title">Title <span class="hint">(optional)</span></label>
-      <input id="title" placeholder="e.g. Lecture 8 & 9 — Prototype Design">
-      <div class="row2 provider-fields">
-        <div><label for="o_provider">AI provider</label>
-          <select id="o_provider"><option value="openrouter">OpenRouter</option><option value="claude_cli">Claude Code</option></select></div>
-        <div><label for="o_model">Model</label>
-          <input id="o_model" list="modellist" placeholder="provider/model-name">
-          <datalist id="modellist">
-            <option value="anthropic/claude-haiku-5.5"></option>
-            <option value="deepseek/deepseek-v4.1-flash-1017"></option>
-            <option value="tencent/hy4-flash"></option>
-          </datalist></div>
-      </div>
-      <div class="row2">
-        <div><label for="o_detail">Detail</label>
-          <select id="o_detail"><option value="concise">Concise</option><option value="standard">Standard</option><option value="detailed">Detailed</option></select></div>
-        <div><label for="o_language">Language</label><input id="o_language" value="English"></div>
-      </div>
-    </section>
-
-    <section class="card" aria-labelledby="processing-heading">
-      <h2 id="processing-heading">Transcription &amp; visuals</h2>
-      <label for="o_transcript">Transcript source</label>
-      <select id="o_transcript"><option value="parakeet">Local speech-to-text (GPU/CPU)</option><option value="auto">YouTube captions, else local STT</option><option value="captions">YouTube captions only (fastest)</option></select>
-      <label for="o_asr_model">Speech-to-text model</label>
-      <select id="o_asr_model">
-        <option value="parakeet-v3">Parakeet TDT 0.6B v3 (25 European languages, ~2.5 GB)</option>
-        <option value="whisper-large-v3">Whisper Large v3 int8 (99+ languages, ~1.6 GB)</option>
-      </select>
-      <label for="o_vision">Diagrams &amp; images</label>
-      <select id="o_vision"><option value="cloud">Describe with the selected AI</option><option value="off">OCR only, no descriptions</option></select>
-      <label class="chk"><input type="checkbox" id="o_ts"> Include timestamps in the timeline</label>
-      <label class="chk"><input type="checkbox" id="o_analyze"> Analyse frames for text and diagrams</label>
-      <label class="chk"><input type="checkbox" id="o_shots"> Embed key screenshots and slide figures</label>
-    </section>
-
-    <section id="export-options" class="card" aria-labelledby="export-heading">
-      <h2 id="export-heading">Format &amp; export</h2>
-      <label for="o_mode">Note format</label>
-      <select id="o_mode">
-        <option value="auto">Auto — review AI suggestion</option>
-        <option value="lecture_notes">Lecture notes</option>
-        <option value="lecture_summary">Lecture summary</option>
-        <option value="meeting_minutes">Meeting minutes</option>
-        <option value="instructions_assignments">Instructions &amp; assignments</option>
-        <option value="workshop_walkthrough">Workshop &amp; walkthrough</option>
-      </select>
-      <p class="hint">In Auto mode, you confirm the suggested format before the AI writes your notes.</p>
-      <label class="chk"><input type="checkbox" id="o_quiz"> Add 10 practice questions with answers</label>
-      <fieldset class="exports">
-        <legend>File types</legend>
-        <label class="chk"><input type="checkbox" class="o_fmt" value="pdf"> PDF</label>
-        <label class="chk"><input type="checkbox" class="o_fmt" value="docx"> Word</label>
-        <label class="chk"><input type="checkbox" class="o_fmt" value="md" checked disabled> Markdown</label>
-      </fieldset>
-    </section>
-
-    <div id="activejob" class="card hidden">
-      <div class="jobhead"><h2 id="aj_title">Working…</h2><button id="aj_cancel" class="ghost">Cancel</button></div>
-      <div id="aj_stage" class="stage" role="status"></div>
-      <div class="progress" role="progressbar" aria-label="Note generation" aria-valuenow="0"><div id="aj_bar"></div></div>
-      <details class="opts"><summary>Live log</summary><pre id="aj_log" class="log"></pre></details>
-      <div id="aj_done" class="hidden"><button id="aj_view" class="primary">Open notes</button></div>
     </div>
+  </section>
 
-    <div id="approval" class="card hidden">
-      <h2>Approve the format</h2>
-      <div id="ap_slot"></div>
+  <div class="preset-cards" role="group" aria-label="Quick presets">
+    <button type="button" class="preset-card" data-preset="study" aria-pressed="false">
+      <span class="preset-icon" aria-hidden="true"><svg class="icon"><use href="#icon-book"/></svg></span>
+      <strong>Exam study</strong>
+      <span>Detailed lecture notes + 10 practice questions with answers.</span>
+    </button>
+    <button type="button" class="preset-card" data-preset="recap" aria-pressed="false">
+      <span class="preset-icon" aria-hidden="true"><svg class="icon"><use href="#icon-zap"/></svg></span>
+      <strong>Quick recap</strong>
+      <span>Concise summary with key points and core definitions.</span>
+    </button>
+    <button type="button" class="preset-card" data-preset="meeting" aria-pressed="false">
+      <span class="preset-icon" aria-hidden="true"><svg class="icon"><use href="#icon-users"/></svg></span>
+      <strong>Meeting minutes</strong>
+      <span>Standard notes focused on decisions and action items.</span>
+    </button>
+    <button type="button" class="preset-card" data-preset="workshop" aria-pressed="false">
+      <span class="preset-icon" aria-hidden="true"><svg class="icon"><use href="#icon-layers"/></svg></span>
+      <strong>Workshop</strong>
+      <span>Detailed step-by-step walkthrough and examples.</span>
+    </button>
+  </div>
+
+  <div id="activejob" class="card hidden">
+    <div class="jobhead">
+      <div class="gen-head">
+        <span class="gen-pulse" aria-hidden="true"><span></span><span></span></span>
+        <h2 id="aj_title">Working…</h2>
+      </div>
+      <button id="aj_cancel" class="ghost">Cancel</button>
     </div>
+    <div id="aj_stage" class="stage" role="status"></div>
+    <div id="aj_format" class="aj-format hidden"></div>
+    <div class="progress" role="progressbar" aria-label="Note generation" aria-valuenow="0"><div id="aj_bar"></div></div>
+    <details class="opts"><summary>Live log</summary><pre id="aj_log" class="log"></pre></details>
+    <div id="aj_done" class="hidden"><button id="aj_view" class="primary">Open notes</button></div>
+  </div>
+
+  <div id="approval" class="card hidden">
+    <h2>Approve the format</h2>
+    <div id="ap_slot"></div>
   </div>
 </section>
 
@@ -209,50 +225,243 @@
 
 <!-- ===================== SETTINGS ===================== -->
 <section id="tab-settings" class="tab" aria-labelledby="settings-heading">
-  <div class="page-heading"><div><h1 class="page-title" id="settings-heading">Settings</h1><p>Set your default AI, adjust motion and check your local tools.</p></div></div>
+  <div class="page-heading overview-head">
+    <div><h1 class="page-title" id="settings-heading">Settings</h1><p>Set your default AI, downloads, and check your local tools.</p></div>
+    <button id="sys-check-btn" class="sys-pill" type="button" title="Open detailed System check">
+      <span class="sys-dot" aria-hidden="true"></span>
+      <span id="sys-score-text">System check</span>
+    </button>
+  </div>
   <div class="grid2">
     <div class="card">
       <h2>AI connection</h2>
       <p class="hint">Only your PC talks to the AI. The OpenRouter key is stored in <code>data/settings.json</code> on this computer and is never shown again after saving.</p>
       <label for="s_provider">Default AI</label>
-      <select id="s_provider"><option value="openrouter">OpenRouter (API key)</option><option value="claude_cli">Claude subscription (Claude Code CLI)</option></select>
-      <label for="s_claude_model">Claude model <span class="hint">alias (<code>sonnet</code>, <code>opus</code>, <code>haiku</code>) or full id</span></label>
-      <input id="s_claude_model">
-      <label for="s_claude_effort">Claude effort</label>
-      <select id="s_claude_effort"><option value="default">Model default</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="xhigh">Extra high</option><option value="max">Max</option></select>
-      <label for="s_key">OpenRouter API key <span id="s_keyhint" class="hint"></span></label>
-      <input id="s_key" type="password" placeholder="sk-or-… (leave empty to keep the saved key)" autocomplete="off">
-      <div class="field-label"><label for="s_or_model">OpenRouter model</label> <button id="s_loadmodels" class="link">load list</button></div>
-      <input id="s_or_model" list="s_modellist"><datalist id="s_modellist">
-        <option value="openai/gpt-6.1-terra"></option>
-        <option value="anthropic/claude-haiku-5.5"></option>
-        <option value="deepseek/deepseek-v4.1-flash-1017"></option>
-        <option value="tencent/hy4-flash"></option>
-      </datalist>
+      <select id="s_provider"><option value="openrouter">OpenRouter (API key)</option><option value="local">Local AI (Ollama / LM Studio)</option></select>
+      <div class="or-callout">
+        <div class="or-callout-head">
+          <span class="or-badge">Recommended · Better Models &amp; Vision</span>
+          <a class="link-pill" href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">Get API key ↗</a>
+        </div>
+        <p class="hint">OpenRouter unlocks stronger models like <strong>DeepSeek V4.1 Flash</strong> ($0.02/M), <strong>Claude Haiku 5.5</strong>, and <strong>GPT-6.1 Terra</strong> for sharper notes and slide/diagram reading.</p>
+        <label for="s_key">OpenRouter API key <span id="s_keyhint" class="hint"></span></label>
+        <input id="s_key" type="password" placeholder="sk-or-… (leave empty to keep the saved key)" autocomplete="off">
+        <div class="field-label"><label for="s_or_model">OpenRouter model</label> <button id="s_loadmodels" class="link" type="button">load list</button></div>
+        <div class="mp-wrap"><input id="s_or_model" placeholder="provider/model-name" autocomplete="off"><button type="button" class="mp-trigger" data-mp-for="s_or_model" aria-label="Browse OpenRouter models" title="Browse models">▾</button></div>
+      </div>
       <label for="s_or_effort">OpenRouter reasoning effort</label>
       <select id="s_or_effort"><option value="default">Model default</option><option value="none">None</option><option value="minimal">Minimal</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="xhigh">Extra high</option><option value="max">Max</option></select>
       <p class="hint">Available levels vary by model and provider. Unsupported settings may be rejected; choose Model default if needed. Higher effort can increase cost and response time.</p>
+      <label for="s_local_url">Local AI server URL <span class="hint">(Ollama / LM Studio OpenAI-compatible endpoint)</span></label>
+      <input id="s_local_url" placeholder="http://127.0.0.1:11434/v1">
+      <div class="field-label"><label for="s_local_model">Local AI model</label> <button id="s_loadlocalmodels" class="link" type="button">load list</button></div>
+      <div class="mp-wrap"><input id="s_local_model" placeholder="gemma3:12b / qwen3:8b" autocomplete="off"><button type="button" class="mp-trigger" data-mp-for="s_local_model" aria-label="Browse local models" title="Browse models">▾</button></div>
       <button id="s_save" class="primary">Save as defaults</button>
       <div id="s_msg" class="msg" role="status"></div>
     </div>
-    <div class="card">
-      <h2>System check</h2>
-      <div id="chips" class="chips"></div>
-      <table id="systable" class="systable"></table>
-      <button id="s_refresh" class="ghost">Re-check</button>
-      <div id="s_checkmsg" class="msg" role="status"></div>
-    </div>
-    <section class="card" aria-labelledby="motion-heading">
-      <h2 id="motion-heading">Motion</h2>
-      <p class="card-intro" id="motion-hint">Expressive adds movement. Subtle uses quick fades. Your device’s reduced-motion setting takes priority.</p>
-      <div class="motion-controls" role="group" aria-labelledby="motion-heading" aria-describedby="motion-hint">
-        <button type="button" class="ghost" data-motion-mode="expressive" aria-pressed="true">Expressive</button>
-        <button type="button" class="ghost" data-motion-mode="subtle" aria-pressed="false">Subtle</button>
+    <section id="downloads-card" class="card downloads-card" aria-labelledby="downloads-heading">
+      <div class="jobhead">
+        <div>
+          <h2 id="downloads-heading">Downloads &amp; Setup</h2>
+          <p class="card-intro">Pre-download Speech-to-text weights or install external system tools.</p>
+        </div>
+        <button id="dl_refresh" class="ghost" type="button">Refresh</button>
+      </div>
+      <div class="dl-sections">
+        <div>
+          <h3 class="dl-subhead">Speech-to-text weights</h3>
+          <div id="dl-asr-list" class="dl-list"></div>
+        </div>
+        <div>
+          <h3 class="dl-subhead">External system tools</h3>
+          <div id="dl-tools-list" class="dl-list"></div>
+        </div>
       </div>
     </section>
   </div>
 </section>
 </main>
-<script src="/static/app.js?v=13"></script>
+</div>
+</div>
+<div id="options-backdrop" class="mp-backdrop hidden">
+<div id="options-popup" class="opt-pop" role="dialog" aria-modal="true" aria-labelledby="opt-pop-title">
+  <div class="opt-pop-head">
+    <div>
+      <h2 id="opt-pop-title">Note &amp; transcription options</h2>
+      <p class="hint">Configure AI model, detail level, export formats, and speech-to-text.</p>
+    </div>
+    <button id="options-close" class="ghost" type="button">Done</button>
+  </div>
+  <div class="opt-pop-grid">
+    <section id="generation-options" class="opt-col" aria-labelledby="generation-heading">
+      <h3 id="generation-heading">AI &amp; style</h3>
+      <div class="row2 provider-fields">
+        <div><label for="o_provider">AI provider</label>
+          <select id="o_provider"><option value="openrouter">OpenRouter</option><option value="local">Local (Ollama / LM Studio)</option></select></div>
+        <div><label for="o_model">Model</label>
+          <div class="mp-wrap"><input id="o_model" placeholder="provider/model-name" autocomplete="off"><button type="button" class="mp-trigger" data-mp-for="o_model" aria-label="Browse models" title="Browse models">▾</button></div>
+          <p id="o_model_hint" class="field-hint"></p></div>
+      </div>
+      <div class="row2">
+        <div><label for="o_detail">Detail</label>
+          <select id="o_detail">
+            <option value="concise" data-desc="Quick revision &amp; key takeaways">Concise</option>
+            <option value="standard" data-desc="Everyday lectures &amp; balanced study">Standard</option>
+            <option value="detailed" data-desc="Exam prep &amp; thorough explanations">Detailed</option>
+          </select>
+          <p id="o_detail_hint" class="field-hint"></p></div>
+        <div><label for="o_language">Language <span id="o_lang_count" class="hint"></span></label>
+          <div class="mp-wrap"><input id="o_language" value="English" readonly autocomplete="off"><button type="button" class="mp-trigger" data-lp-for="o_language" aria-label="Browse languages" title="Browse languages">▾</button></div></div>
+      </div>
+      <input type="hidden" id="o_mode" value="auto">
+      <label class="chk"><input type="checkbox" id="o_quiz"> Add 10 practice questions with answers</label>
+      <fieldset class="exports">
+        <legend>File types</legend>
+        <label class="chk"><input type="checkbox" class="o_fmt" value="pdf"> PDF</label>
+        <label class="chk"><input type="checkbox" class="o_fmt" value="docx"> Word</label>
+        <label class="chk"><input type="checkbox" class="o_fmt" value="md" checked disabled> Markdown</label>
+      </fieldset>
+    </section>
+
+    <section id="processing-options" class="opt-col" aria-labelledby="processing-heading">
+      <h3 id="processing-heading">Transcription &amp; visuals</h3>
+      <label for="o_transcript">Transcript source</label>
+      <select id="o_transcript"><option value="auto">Auto (based on input)</option><option value="parakeet">Local speech-to-text (GPU/CPU)</option><option value="captions">Video captions only (fastest)</option></select>
+      <label for="o_asr_model">Speech-to-text model</label>
+      <select id="o_asr_model">
+        <option value="parakeet-v3">Parakeet TDT 0.6B v3 (25 European languages, ~2.5 GB)</option>
+        <option value="whisper-large-v3">Whisper Large v3 int8 (99+ languages, ~1.6 GB)</option>
+      </select>
+      <label for="o_vision">Diagrams &amp; images</label>
+      <select id="o_vision"><option value="cloud">Describe with the selected AI</option><option value="off">OCR only, no descriptions</option></select>
+      <label class="chk"><input type="checkbox" id="o_ts"> Include timestamps in the timeline</label>
+      <label class="chk"><input type="checkbox" id="o_analyze"> Analyse frames for text and diagrams</label>
+      <label class="chk"><input type="checkbox" id="o_shots"> Embed key screenshots and slide figures</label>
+    </section>
+  </div>
+</div>
+</div>
+<div id="model-backdrop" class="mp-backdrop hidden">
+<div id="model-popup" class="mp-pop" role="dialog" aria-modal="true" aria-label="Select model">
+  <div class="mp-head">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="mp-search" class="mp-search" type="search" placeholder="Search models" autocomplete="off">
+    <button id="mp-free" class="mp-iconbtn hidden" type="button" aria-pressed="false" title="Show free models only">Free</button>
+    <button id="mp-vision" class="mp-iconbtn hidden" type="button" aria-pressed="false" title="Show vision-capable models only">Vision</button>
+    <button id="mp-refresh" class="mp-iconbtn" type="button" title="Refresh model list" aria-label="Refresh model list">↻</button>
+  </div>
+  <div id="mp-list" class="mp-list" role="listbox"></div>
+</div>
+</div>
+<div id="setup-backdrop" class="mp-backdrop hidden">
+<div id="setup-popup" class="opt-pop setup-pop" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+  <div class="opt-pop-head">
+    <div>
+      <div class="wizard-meta"><span id="setup-step-indicator" class="wizard-pill">Step 1 of 3</span></div>
+      <h2 id="setup-title">Welcome to openotes</h2>
+      <p class="hint">Follow these 3 quick steps to set up your AI and local tools.</p>
+    </div>
+    <button id="setup-skip" class="ghost" type="button">Skip for now</button>
+  </div>
+  <div class="setup-panels">
+    <section class="setup-panel" data-step="0">
+      <h3>1. Choose your AI engine</h3>
+      <div class="ai-choice-grid" role="radiogroup" aria-label="Choose AI engine">
+        <button id="wiz-choose-ollama" class="ai-choice-card is-selected" type="button" role="radio" aria-checked="true">
+          <div class="ai-choice-top">
+            <strong>Ollama</strong>
+            <span class="chip">Default · Free &amp; Offline</span>
+          </div>
+          <span>Runs locally on your PC. Click to check or auto-download &amp; install Ollama.</span>
+        </button>
+        <button id="wiz-choose-openrouter" class="ai-choice-card" type="button" role="radio" aria-checked="false">
+          <div class="ai-choice-top">
+            <strong>OpenRouter</strong>
+            <span class="or-badge">Recommended · Best Models</span>
+          </div>
+          <span>Sharper notes &amp; slide vision via DeepSeek V4.1 Flash ($0.02/M), Claude Haiku 5.5, or GPT-6.1 Terra.</span>
+        </button>
+      </div>
+      <div id="wiz-ollama-panel" class="wiz-subbox">
+        <div class="wiz-subbox-head">
+          <strong>Ollama Local AI setup</strong>
+          <div class="setup-inline-actions">
+            <button id="wiz-ollama-install" class="primary hidden" type="button">Install Ollama</button>
+            <a class="ghost dl-browser-btn" href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">Download in browser ↗</a>
+          </div>
+        </div>
+        <p id="wiz-ollama-status" class="hint">Checking Ollama…</p>
+        <div id="wiz-ollama-prog" class="dl-progress hidden"><div id="wiz-ollama-bar" class="dl-bar is-running" style="width:10%"></div></div>
+      </div>
+      <div id="wiz-or-panel" class="wiz-subbox hidden">
+        <div class="wiz-subbox-head">
+          <strong>How to get your OpenRouter API key</strong>
+          <a class="link-pill" href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">Get API key ↗</a>
+        </div>
+        <ol class="wiz-ol">
+          <li>Sign in at <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">openrouter.ai/keys</a> and click <strong>Create Key</strong>.</li>
+          <li>Copy the key (starts with <code>sk-or-</code>) and paste it below.</li>
+        </ol>
+        <div class="wiz-key-row">
+          <input id="wiz-or-key" type="password" placeholder="sk-or-v1-…" autocomplete="off">
+          <button id="wiz-or-save" class="primary" type="button">Save &amp; Activate</button>
+        </div>
+        <div id="wiz-or-msg" class="msg" role="status"></div>
+      </div>
+    </section>
+    <section class="setup-panel hidden" data-step="1">
+      <h3>2. Download Speech-to-text weights &amp; tools</h3>
+      <p class="hint">We recommend pre-downloading your Speech-to-text model (<strong>Parakeet v3</strong> or <strong>Whisper v3</strong>) and any missing external tools from <strong>Settings → Downloads &amp; Setup</strong> so your first transcription starts right away.</p>
+      <div id="setup-tools-list" class="chips setup-chips"></div>
+      <p id="setup-tools-hint" class="hint"></p>
+      <div class="setup-inline-actions">
+        <button id="setup-open-downloads" class="primary" type="button">Go to Downloads</button>
+        <button id="setup-recheck" class="ghost" type="button">Re-check tools</button>
+      </div>
+    </section>
+  </div>
+  <div class="setup-foot">
+    <div class="wizard-dots" aria-hidden="true"><span class="is-active"></span><span></span></div>
+    <div class="setup-nav">
+      <button id="setup-prev" class="ghost hidden" type="button">Back</button>
+      <button id="setup-next" class="primary" type="button">Next step →</button>
+      <button id="setup-done" class="primary hidden" type="button">Start App Walkthrough →</button>
+    </div>
+  </div>
+</div>
+</div>
+<div id="tour-layer" class="tour-layer hidden" aria-live="polite">
+  <div id="tour-spotlight" class="tour-spotlight"></div>
+  <div id="tour-card" class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+    <div class="tour-head">
+      <span id="tour-step-badge" class="wizard-pill">Tour 1 of 4</span>
+      <button id="tour-skip" class="ghost" type="button">Skip tour</button>
+    </div>
+    <h3 id="tour-title"></h3>
+    <p id="tour-body" class="hint"></p>
+    <div class="tour-foot">
+      <button id="tour-prev" class="ghost hidden" type="button">Back</button>
+      <button id="tour-next" class="primary" type="button">Next →</button>
+    </div>
+  </div>
+</div>
+<div id="sys-backdrop" class="mp-backdrop hidden">
+<div id="sys-popup" class="opt-pop sys-pop" role="dialog" aria-modal="true" aria-labelledby="sys-pop-title">
+  <div class="opt-pop-head">
+    <div>
+      <h2 id="sys-pop-title">Detailed System Check</h2>
+      <p class="hint">Hardware acceleration, speech-to-text models, and required external tools.</p>
+    </div>
+    <button id="sys-close" class="ghost" type="button">Done</button>
+  </div>
+  <div id="chips" class="chips sys-pop-chips"></div>
+  <table id="systable" class="systable"></table>
+  <div class="sys-pop-foot">
+    <button id="s_refresh" class="ghost" type="button">Re-check</button>
+    <div id="s_checkmsg" class="msg" role="status"></div>
+  </div>
+</div>
+</div>
+<script src="/static/app.js?v=37"></script>
 </body>
 </html>

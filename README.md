@@ -1,6 +1,6 @@
 # openotes
 
-Turns YouTube videos, local video/audio recordings, and lecture slides (`.pptx` / `.pdf`) into organised study notes (Markdown, PDF, Word). Runs locally on your PC; only the AI synthesis/vision step talks to Claude or OpenRouter.
+Turns YouTube videos, YouTube Shorts, Instagram Reels/videos, TikTok videos, local recordings, and lecture slides (`.pptx` / `.pdf`) into organised study notes (Markdown, PDF, Word). Runs locally on your PC; only the AI synthesis/vision step talks to OpenRouter (or your local Ollama / LM Studio server).
 
 ## Quick Start (Windows)
 
@@ -36,20 +36,20 @@ cd openotes
 
 Configure your AI provider in the web UI under **Settings**:
 
-- **OpenRouter**: Paste your OpenRouter API key and click *Load list* to pick any model. Your key is stored locally in `data/settings.json` only and is never sent back to the browser.
-- **Claude Code CLI** (optional): Uses your installed `claude` CLI (`claude -p`, run with `--safe-mode` so local plugins/hooks do not alter output). If sign-in expires, run `claude auth login` (or `claude setup-token` for unattended use).
+- **OpenRouter**: Paste your OpenRouter API key and click *Load list* to pick any model (including `:free` models). Your key is stored locally in `data/settings.json` only and is never sent back to the browser.
+- **Local AI (Ollama / LM Studio)** (100% offline & free): Run [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) locally, set the server URL (default `http://127.0.0.1:11434/v1` for Ollama) and model (e.g., `gemma3:12b` or `qwen3:8b`), and click *Load list*.
 
 ## How It Works
 
 | Step | Tool | Runs on |
 |---|---|---|
 | Captions / download | `yt-dlp` (+ Deno for YouTube's JS challenge) | CPU |
-| Speech-to-text | NVIDIA **Parakeet TDT 0.6B v2** (ONNX) + Silero VAD | **GPU** (CUDA) / CPU fallback |
+| Speech-to-text | NVIDIA **Parakeet TDT 0.6B v3** or **Whisper Large v3 (int8)** (ONNX) + Silero VAD | **GPU** (CUDA) / CPU fallback |
 | Video frames | `ffmpeg` → perceptual-hash de-duplication | CPU |
 | On-screen / slide-image text | EasyOCR (Tesseract fallback) | **GPU** / CPU fallback |
 | Slide text, speaker notes, pictures | `python-pptx`; LibreOffice → PDF → page images | CPU |
-| Diagram / figure descriptions | Claude or an OpenRouter vision model | Cloud |
-| Writing & chatting with notes | Claude Code CLI or OpenRouter | Cloud |
+| Diagram / figure descriptions | OpenRouter or Local AI vision model | Cloud / Local |
+| Writing & chatting with notes | OpenRouter or Local AI (Ollama / LM Studio) | Cloud / Local |
 | Export | Headless Edge/Chrome → PDF, `pandoc` → Word (`.docx`) | CPU |
 
 Per job you can choose: AI provider and model, detail level (`concise` / `standard` / `detailed`), transcript source (Parakeet, YouTube captions, or captions-with-Parakeet-fallback), video frame analysis, diagram descriptions, screenshots in notes, practice questions, and output formats.

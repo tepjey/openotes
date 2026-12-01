@@ -20,7 +20,7 @@ from starlette.background import BackgroundTask
 import nh3
 import pypandoc
 
-from . import asr, config, export, llm
+from . import asr, config, downloads, export, llm
 from .jobs import get_manager
 from .pipeline import kind_of
 
@@ -130,13 +130,27 @@ def status(refresh: bool = False):
             "browser_pdf": bool(config.find_browser()),
             "deno": bool(shutil.which("deno")),
         },
-        "claude": llm.claude_status(),
+
         "parakeet_model": asr.model_present("parakeet-v3"),
         "asr_models": asr.models_status(),
         "settings": config.public_settings(),
     }
     _status_cache.update(t=time.time(), v=v)
     return v
+
+
+@app.get("/api/downloads")
+def get_downloads():
+    return downloads.list_downloads()
+
+
+@app.post("/api/downloads/{item_id}")
+def post_download(item_id: str):
+    try:
+        _status_cache["t"] = 0
+        return downloads.start_download(item_id)
+    except KeyError:
+        raise HTTPException(404, f"Unknown download item: {item_id}")
 
 
 @app.get("/api/settings")
@@ -160,6 +174,15 @@ def or_models():
         return llm.openrouter_models()
     except Exception as e:                                   # noqa: BLE001
         raise HTTPException(502, f"Could not load OpenRouter models: {e}")
+
+
+@app.get("/api/local/models")
+def local_models(url: str = ""):
+    base = url.strip() or config.load_settings().get("local_url", "http://127.0.0.1:11434/v1")
+    try:
+        return llm.local_models(base)
+    except Exception as e:                                   # noqa: BLE001
+        raise HTTPException(502, f"Could not load local models from {base}: {e}")
 
 
 # ---------------------------------------------------------------- jobs

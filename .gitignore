@@ -5,6 +5,7 @@ env/
 
 # Local runtime data, jobs, settings, and downloaded models
 data/
+data_*/
 models/
 
 # Tests / scratch / logs
@@ -21,8 +22,10 @@ __pycache__/
 .env.*
 
 # AI assistant workspace files
+.agents/
 .opencode/
 .summer/
+skills-lock.json
 
 # Editor / OS files
 .vscode/

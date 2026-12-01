@@ -146,7 +146,8 @@ def _blocks_text(blocks: list[dict]) -> str:
 def format_source(k: int, src: dict) -> str:
     parts = [f"=== VIDEO {k + 1}: {src['name']} (duration {fmt_time(src.get('duration', 0))}; "
              f"transcript from {src['transcript_source']}) ==="]
-    parts.append("--- TRANSCRIPT ---\n" + _blocks_text(src["blocks"]))
+    transcript = _blocks_text(src["blocks"]) or "(No speech detected — rely on on-screen OCR and figure descriptions below.)"
+    parts.append("--- TRANSCRIPT ---\n" + transcript)
     if src.get("screen_text"):
         parts.append("--- TEXT SEEN ON SCREEN (OCR of video frames, with time) ---")
         for it in src["screen_text"]:

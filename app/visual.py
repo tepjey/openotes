@@ -15,26 +15,32 @@ from .media import run
 
 _ocr_lock = threading.Lock()
 _reader = None
+_reader_cpu = None
 
 
 # ---------------------------------------------------------------- OCR
-def _get_reader():
-    global _reader
+def _get_reader(force_cpu: bool = False):
+    global _reader, _reader_cpu
+    import easyocr
+    if force_cpu:
+        if _reader_cpu is None:
+            _reader_cpu = easyocr.Reader(["en"], gpu=False, verbose=False)
+        return _reader_cpu
     if _reader is None:
-        import easyocr
         import torch
         _reader = easyocr.Reader(["en"], gpu=torch.cuda.is_available(), verbose=False)
     return _reader
 
 
 def ocr_image(path: Path) -> str:
-    """OCR one image. EasyOCR on the GPU first, Tesseract as fallback."""
+    """OCR one image. EasyOCR on GPU first, then EasyOCR on CPU, then Tesseract as fallback."""
     with _ocr_lock:
-        try:
-            parts = _get_reader().readtext(str(path), detail=0, paragraph=True)
-            return "\n".join(p.strip() for p in parts if p.strip())
-        except Exception:
-            pass
+        for force_cpu in (False, True):
+            try:
+                parts = _get_reader(force_cpu=force_cpu).readtext(str(path), detail=0, paragraph=True)
+                return "\n".join(p.strip() for p in parts if p.strip())
+            except Exception:
+                continue
     tess = find_tesseract()
     if tess:
         try:
@@ -61,6 +67,8 @@ def extract_frames(video: Path, outdir: Path, interval: float, log: Callable[[st
     log(f"Sampled {len(frames)} frames; removing near-duplicates…")
     kept: list[tuple[float, Path]] = []
     last_hash = None
+    # Lower threshold for short clips so rapid text-overlay / list changes over a similar background aren't dropped
+    min_dist = 2 if len(frames) <= 60 else 8
     for i, f in enumerate(frames):
         t = i * interval
         try:
@@ -71,7 +79,7 @@ def extract_frames(video: Path, outdir: Path, interval: float, log: Callable[[st
             continue
         if extrema[1] - extrema[0] < 12:          # blank / black / flat frame
             continue
-        if last_hash is None or (h - last_hash) >= 10:
+        if last_hash is None or (h - last_hash) >= min_dist:
             dst = outdir / f"f_{len(kept):04d}.jpg"
             shutil.copy(f, dst)
             kept.append((t, dst))
@@ -96,7 +104,7 @@ def analyse_frames(frames: list[tuple[float, Path]], log: Callable[[str], None],
     for it in items:
         if it["chars"] < 25:
             continue
-        if prev and difflib.SequenceMatcher(None, prev, it["text"]).ratio() > 0.8:
+        if prev and difflib.SequenceMatcher(None, prev, it["text"]).ratio() > 0.92:
             continue
         screen.append({"id": it["id"], "t": it["t"], "text": it["text"]})
         prev = it["text"]

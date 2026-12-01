@@ -1,4 +1,4 @@
-"""YouTube / local media ingestion: metadata, captions, downloads, audio extraction."""
+"""Video link (YouTube, Shorts, Instagram, TikTok) & local media ingestion."""
 from __future__ import annotations
 
 import json
@@ -100,7 +100,7 @@ def download_media(url: str, outdir: Path, want_video: bool,
                     last["pct"] = pct
                     progress(f"Downloading… {pct}%")
 
-    fmt = "bv*[height<=720]+ba/b[height<=720]/b" if want_video else "ba/b"
+    fmt = "bv*[height<=720]+ba/bv*[width<=720]+ba/b[height<=720]/b[width<=720]/b" if want_video else "ba/b"
     opts = _ydl_opts({"format": fmt, "outtmpl": str(outdir / "media.%(ext)s"),
                       "merge_output_format": "mp4", "progress_hooks": [hook]})
     with yt_dlp.YoutubeDL(opts) as y:

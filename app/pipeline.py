@@ -49,10 +49,10 @@ def _process_media(k: int, item: dict, jd: Path, st: dict, ctl) -> dict:
     blocks, source = None, ""
     mode = st["transcript_mode"]
     if url and mode in ("captions", "auto"):
-        ctl.log("Fetching YouTube captions…")
+        ctl.log("Fetching video captions…")
         caps = media.fetch_captions(url, vdir / "cap")
         if caps:
-            blocks, source = asr.group_captions(caps), "YouTube captions"
+            blocks, source = asr.group_captions(caps), "Video captions"
         else:
             ctl.log("No captions available; using Parakeet speech-to-text instead.")
     ctl.check()
@@ -67,27 +67,50 @@ def _process_media(k: int, item: dict, jd: Path, st: dict, ctl) -> dict:
             med = Path(item["path"])
     ctl.check()
 
+    has_video = med is not None and media.has_video_stream(med)
+    can_visual = analyse and has_video
+
     if blocks is None:
         asr_key = st.get("asr_model") or "parakeet-v3"
         label = asr.model_label(asr_key)
         ctl.log(f"Transcribing with {label}…")
-        wav = media.to_wav16k(med, vdir / "audio.wav")
-        segs = asr.transcribe(wav, ctl.log, model_key=asr_key)
-        blocks = asr.group_segments(segs)
-        source = f"{label} ({asr.provider_name().replace('ExecutionProvider', '')})"
-        wav.unlink(missing_ok=True)
+        wav = vdir / "audio.wav"
+        try:
+            media.to_wav16k(med, wav)
+            segs = asr.transcribe(wav, ctl.log, model_key=asr_key)
+            blocks = asr.group_segments(segs)
+            source = f"{label} ({asr.provider_name().replace('ExecutionProvider', '')})"
+        except RuntimeError as exc:
+            if not can_visual:
+                raise
+            ctl.log(f"Audio unavailable ({exc}); falling back to frame OCR and visuals.")
+            blocks, source = [], "On-screen OCR / visuals only"
+        finally:
+            wav.unlink(missing_ok=True)
         if not blocks:
-            raise RuntimeError(f"No speech detected in {name}")
-        ctl.log(f"Transcript: {sum(len(b['text'].split()) for b in blocks)} words")
+            if not can_visual:
+                raise RuntimeError(f"No speech detected in {name}")
+            if source != "On-screen OCR / visuals only":
+                ctl.log("No speech detected; falling back to frame OCR and visuals.")
+                source = "On-screen OCR / visuals only"
+        else:
+            ctl.log(f"Transcript: {sum(len(b['text'].split()) for b in blocks)} words")
     ctl.check()
 
     screen, cands = [], []
-    if analyse and med is not None and media.has_video_stream(med):
+    if can_visual:
+        if not duration and med is not None:
+            duration = media.probe_duration(med)
+        interval = float(st["frame_interval_s"])
+        if not blocks or (duration and duration <= 30):
+            interval = min(interval, 0.5)
         ctl.log("Extracting frames…")
-        frames = visual.extract_frames(med, vdir / "frames", float(st["frame_interval_s"]), ctl.log)
+        frames = visual.extract_frames(med, vdir / "frames", interval, ctl.log)
         ctl.log(f"{len(frames)} distinct frames; reading on-screen text (OCR on GPU)…")
         screen, cands = visual.analyse_frames(frames, ctl.log, int(st["max_vision_images"]))
         ctl.log(f"On-screen text in {len(screen)} frames; {len(cands)} frames queued as possible diagrams")
+    if not blocks and not screen and not cands:
+        raise RuntimeError(f"No speech or on-screen text/visuals detected in {name}")
     visuals = [{"uid": f"v{k}_{c['id']}", "t": c["t"], "path": c["path"], "desc": ""} for c in cands]
     if med is not None and url:
         try:                                   # keep disk usage small; frames/figures remain
@@ -148,10 +171,18 @@ def _describe_visuals(ctx: dict, jd: Path, st: dict, ctl) -> None:
             ctl.log(f"  vision batch failed, continuing without it: {str(e)[:200]}")
             continue
         found = {}
+        batch_uids = [r["uid"] for r in batch]
         for line in out.splitlines():
-            m = re.match(r"^\W*([A-Za-z0-9_]+)\s*[:\-–]\s*(.+)$", line.strip())
-            if m:
+            s = line.strip()
+            m = re.match(r"^(?:\d+[\.\)]\s*|[-*]\s*)?[*_`\[\s]*([A-Za-z0-9_]+)[*_`\]\s]*[:\-–—]\s*(.+)$", s)
+            if m and m.group(1) in batch_uids:
                 found[m.group(1)] = m.group(2).strip()
+            else:
+                for uid in batch_uids:
+                    um = re.search(rf"\b{re.escape(uid)}\b\s*[*_`\]\s]*[:\-–—]\s*(.+)$", s)
+                    if um:
+                        found[uid] = um.group(1).strip()
+                        break
         if len(batch) == 1 and batch[0]["uid"] not in found:
             # lenient parse for models that ignore the one-line format: drop "ID: x" echo lines and labels
             body = " ".join(l.strip() for l in out.splitlines()
@@ -263,8 +294,11 @@ def _export(md: str, jd: Path, st: dict, title: str, ctl) -> list[str]:
 
 
 # ---------------------------------------------------------------- format choice
-def _excerpt(blocks: list[dict], limit: int = 14000) -> str:
-    text = "\n".join(f"[{media.fmt_time(b['start'])}] {b['text']}" for b in blocks)
+def _excerpt(blocks: list[dict], screen_text: list[dict] | None = None, limit: int = 14000) -> str:
+    if blocks:
+        text = "\n".join(f"[{media.fmt_time(b['start'])}] {b['text']}" for b in blocks)
+    else:
+        text = "\n".join(f"[{media.fmt_time(it['t'])}] {it['text']}" for it in (screen_text or []))
     return text if len(text) <= limit else text[:limit * 2 // 3] + "\n…\n" + text[-limit // 3:]
 
 
@@ -273,7 +307,7 @@ def _recommend(ctx: dict, jd: Path, st: dict, ctl) -> dict:
     lines = [f"Title: {ctx['title']}"]
     for k, s in enumerate(ctx["sources"]):
         lines.append(f"=== RECORDING {k + 1}: {s['name']} ({media.fmt_time(s.get('duration', 0))}) ===\n"
-                     + _excerpt(s["blocks"]))
+                     + _excerpt(s["blocks"], s.get("screen_text")))
     for d in ctx["decks"]:
         heads = [s["text"].strip().splitlines()[0][:100] for s in d["slides"] if s["text"].strip()]
         lines.append(f"=== SLIDE DECK: {d['name']} ===\n" + "\n".join(heads[:40]))
@@ -311,7 +345,7 @@ def run_job(jd: Path, req: dict, st: dict, ctl) -> dict:
             [dict(f) for f in req.get("files", []) if f["kind"] in ("video", "audio")]
     decks = [f for f in req.get("files", []) if f["kind"] == "slides"]
     if not items and not decks:
-        raise RuntimeError("Nothing to process: add a YouTube link, a media file, or slides.")
+        raise RuntimeError("Nothing to process: add a video link, a media file, or slides.")
 
     n_work = len(items) + len(decks)
     done = 0
@@ -337,12 +371,15 @@ def run_job(jd: Path, req: dict, st: dict, ctl) -> dict:
     (jd / "context.json").write_text(json.dumps(ctx, ensure_ascii=False, indent=1), encoding="utf-8")
 
     mode = st.get("output_mode")
-    if mode not in prompts.MODES:                  # "auto": wait for the user to approve the suggestion
-        ctl.stage("Waiting for you to approve the format", 75)
-        return {"title": ctx["title"], "awaiting": True, "recommendation": rec, "media": _media_info(ctx)}
-    if rec["mode"] != mode:
+    if mode not in prompts.MODES:                  # "auto": use the AI-chosen format directly without pausing
+        ctl.log(f"Format chosen: {prompts.MODES[rec['mode']][0]}")
+        st = {**st, "output_mode": rec["mode"]}
+    elif rec["mode"] != mode:
+        ctl.log(f"Format chosen: {prompts.MODES[mode][0]}")
         ctl.log(f"Note: the AI would have chosen {prompts.MODES[rec['mode']][0]}"
                 + (f" ({rec['reason']})" if rec["reason"] else "") + ".")
+    else:
+        ctl.log(f"Format chosen: {prompts.MODES[mode][0]}")
     return _notes_and_export(jd, ctx, st, ctl)
 
 
