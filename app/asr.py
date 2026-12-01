@@ -17,14 +17,14 @@ _provider = "unloaded"
 
 
 def _spec(model_key: str) -> dict:
-    return ASR_MODELS.get(model_key) or ASR_MODELS["parakeet-v2"]
+    return ASR_MODELS.get(model_key) or ASR_MODELS["parakeet-v3"]
 
 
-def model_label(model_key: str = "parakeet-v2") -> str:
+def model_label(model_key: str = "parakeet-v3") -> str:
     return _spec(model_key)["label"]
 
 
-def model_present(model_key: str = "parakeet-v2") -> bool:
+def model_present(model_key: str = "parakeet-v3") -> bool:
     spec = _spec(model_key)
     return (spec["dir"] / spec["marker"]).exists()
 
@@ -36,10 +36,10 @@ def models_status() -> dict[str, dict]:
     }
 
 
-def _load(log: Callable[[str], None], model_key: str = "parakeet-v2"):
+def _load(log: Callable[[str], None], model_key: str = "parakeet-v3"):
     global _model, _loaded_key, _vad, _provider
     if model_key not in ASR_MODELS:
-        model_key = "parakeet-v2"
+        model_key = "parakeet-v3"
     if _model is not None and _loaded_key == model_key:
         return
     if _model is not None:
@@ -76,7 +76,7 @@ def _load(log: Callable[[str], None], model_key: str = "parakeet-v2"):
     log(f"{spec['label']} loaded on {_provider.replace('ExecutionProvider', '')}")
 
 
-def transcribe(wav: Path, log: Callable[[str], None], model_key: str = "parakeet-v2") -> list[dict]:
+def transcribe(wav: Path, log: Callable[[str], None], model_key: str = "parakeet-v3") -> list[dict]:
     """Return [{'start','end','text'}] speech segments."""
     with _lock:
         _load(log, model_key)

@@ -17,16 +17,6 @@ PARAKEET_DIR = MODELS / "parakeet-tdt-0.6b-v2-onnx"
 PARAKEET_REPO = "istupakov/parakeet-tdt-0.6b-v2-onnx"
 
 ASR_MODELS = {
-    "parakeet-v2": {
-        "label": "NVIDIA Parakeet TDT 0.6B v2",
-        "detail": "English, ~2.5 GB",
-        "repo": "istupakov/parakeet-tdt-0.6b-v2-onnx",
-        "dir": MODELS / "parakeet-tdt-0.6b-v2-onnx",
-        "loader": "nemo-parakeet-tdt-0.6b-v2",
-        "marker": "encoder-model.onnx",
-        "patterns": ["*.onnx", "*.onnx.data", "*.txt", "*.json"],
-        "quantization": None,
-    },
     "parakeet-v3": {
         "label": "NVIDIA Parakeet TDT 0.6B v3",
         "detail": "25 European languages, ~2.5 GB",

@@ -68,7 +68,7 @@ def _process_media(k: int, item: dict, jd: Path, st: dict, ctl) -> dict:
     ctl.check()
 
     if blocks is None:
-        asr_key = st.get("asr_model") or "parakeet-v2"
+        asr_key = st.get("asr_model") or "parakeet-v3"
         label = asr.model_label(asr_key)
         ctl.log(f"Transcribing with {label}…")
         wav = media.to_wav16k(med, vdir / "audio.wav")

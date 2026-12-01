@@ -110,7 +110,7 @@ function fillOptionForm() {
   $('#o_provider').value = s.provider; syncModelField();
   $('#o_detail').value = s.detail; $('#o_language').value = s.language;
   $('#o_mode').value = s.output_mode || 'auto'; $('#o_ts').checked = s.timestamps !== false;
-  $('#o_transcript').value = s.transcript_mode; $('#o_asr_model').value = s.asr_model || 'parakeet-v2'; $('#o_vision').value = s.vision_backend;
+  $('#o_transcript').value = s.transcript_mode; $('#o_asr_model').value = s.asr_model || 'parakeet-v3'; $('#o_vision').value = s.vision_backend;
   $('#o_analyze').checked = s.analyze_visuals; $('#o_shots').checked = s.include_screenshots; $('#o_quiz').checked = s.add_quiz;
   $$('.o_fmt').forEach(c => { if (c.value !== 'md') c.checked = s.formats.includes(c.value); });
 }
