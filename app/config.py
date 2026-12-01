@@ -1,0 +1,136 @@
+"""Paths, persisted settings and external-tool discovery."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import threading
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "data"
+JOBS = DATA / "jobs"
+MODELS = ROOT / "models"
+STATIC = ROOT / "static"
+SETTINGS_FILE = DATA / "settings.json"
+PARAKEET_DIR = MODELS / "parakeet-tdt-0.6b-v2-onnx"
+PARAKEET_REPO = "istupakov/parakeet-tdt-0.6b-v2-onnx"
+
+for p in (DATA, JOBS, MODELS):
+    p.mkdir(parents=True, exist_ok=True)
+
+DEFAULTS = {
+    "provider": "openrouter",            # openrouter | claude_cli
+    "claude_model": "sonnet",            # alias or full model id for `claude --model`
+    "openrouter_api_key": "",
+    "openrouter_model": "openai/gpt-6.1-terra",
+    "openrouter_effort": "medium",       # default | none | minimal | low | medium | high | xhigh | max
+    "claude_effort": "default",          # default | low | medium | high | xhigh | max
+    "vision_backend": "cloud",           # cloud (same provider) | off
+    "transcript_mode": "parakeet",       # parakeet | captions | auto
+    "output_mode": "auto",               # auto (AI suggests, you approve) | any key of prompts.MODES
+    "timestamps": True,                  # time prefixes in the "What happened" timeline
+    "detail": "standard",                # concise | standard | detailed
+    "formats": ["md", "pdf"],            # md | pdf | docx
+    "analyze_visuals": True,             # sample video frames: OCR + diagram descriptions
+    "max_vision_images": 16,
+    "frame_interval_s": 2.0,
+    "include_screenshots": True,
+    "add_quiz": False,
+    "language": "English",
+}
+
+_lock = threading.Lock()
+EFFORT_LEVELS = {
+    "openrouter_effort": ("default", "none", "minimal", "low", "medium", "high", "xhigh", "max"),
+    "claude_effort": ("default", "low", "medium", "high", "xhigh", "max"),
+}
+
+
+def load_settings() -> dict:
+    with _lock:
+        s = dict(DEFAULTS)
+        if SETTINGS_FILE.exists():
+            try:
+                s.update(json.loads(SETTINGS_FILE.read_text(encoding="utf-8")))
+            except Exception:
+                pass
+        return s
+
+
+def save_settings(patch: dict) -> dict:
+    for key, levels in EFFORT_LEVELS.items():
+        if key in patch and patch[key] not in levels:
+            raise ValueError(f"Invalid {key.replace('_', ' ')} level.")
+    s = load_settings()
+    for k, v in patch.items():
+        if k not in DEFAULTS:
+            continue
+        # the UI never receives the key back; an empty value there means "leave unchanged"
+        if k == "openrouter_api_key" and v in ("", None):
+            continue
+        s[k] = v
+    with _lock:
+        SETTINGS_FILE.write_text(json.dumps(s, indent=2), encoding="utf-8")
+    return s
+
+
+def public_settings() -> dict:
+    s = load_settings()
+    key = s.pop("openrouter_api_key", "")
+    s["openrouter_key_set"] = bool(key)
+    s["openrouter_key_hint"] = ("…" + key[-4:]) if key else ""
+    return s
+
+
+# ---------------------------------------------------------------- tools
+def _first_existing(*paths: str) -> str | None:
+    for p in paths:
+        if p and Path(p).exists():
+            return str(p)
+    return None
+
+
+def find_soffice() -> str | None:
+    return shutil.which("soffice") or _first_existing(
+        r"C:\Program Files\LibreOffice\program\soffice.exe",
+        r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+    )
+
+
+def find_tesseract() -> str | None:
+    return shutil.which("tesseract") or _first_existing(
+        r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+        r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+    )
+
+
+def find_browser() -> str | None:
+    return _first_existing(
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    ) or shutil.which("msedge") or shutil.which("chrome")
+
+
+def find_claude() -> str | None:
+    found = shutil.which("claude") or shutil.which("claude.cmd")
+    if found:
+        return found
+    return _first_existing(str(Path(os.environ.get("APPDATA", "")) / "npm" / "claude.cmd"))
+
+
+def ensure_path() -> None:
+    """Make freshly installed tools (winget/npm) visible to subprocesses."""
+    extra = [
+        str(Path(os.environ.get("APPDATA", "")) / "npm"),
+        str(Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Links"),
+        str(Path(os.environ.get("USERPROFILE", "")) / ".deno" / "bin"),
+        r"C:\Program Files\Tesseract-OCR",
+        r"C:\Program Files\LibreOffice\program",
+    ]
+    cur = os.environ.get("PATH", "")
+    add = [p for p in extra if p and Path(p).exists() and p not in cur]
+    if add:
+        os.environ["PATH"] = os.pathsep.join(add + [cur])

@@ -1,0 +1,31 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local runtime data, jobs, settings, and downloaded models
+data/
+models/
+
+# Tests / scratch / logs
+_test/
+*.log
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment / secrets
+.env
+.env.*
+
+# AI assistant workspace files
+.opencode/
+.summer/
+
+# Editor / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

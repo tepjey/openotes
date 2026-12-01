@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lecture Notes</title>
+<link rel="icon" type="image/png" href="/static/feather-logo.png">
+<link rel="stylesheet" href="/static/style.css?v=12">
+</head>
+<body>
+<svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
+  <symbol id="icon-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></symbol>
+  <symbol id="icon-history" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 1 2.4 5.7M4 6v6h6m2-4v4l3 2"/></symbol>
+  <symbol id="icon-chat" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.5-3A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 11.5h7"/></symbol>
+  <symbol id="icon-sliders" viewBox="0 0 24 24"><path d="M4 7h2m4 0h10M4 17h10m4 0h2"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></symbol>
+  <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 11h16"/></symbol>
+  <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+  <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M4 20h16"/></symbol>
+</svg>
+<header class="topbar">
+  <div class="brand">
+    <img class="logo" src="/static/feather-logo.png" width="40" height="40" alt="">
+    <span>Lecture Notes</span>
+  </div>
+  <nav class="top-nav" aria-label="Workspace">
+    <button data-tab="new" class="active" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-grid"/></svg>Overview</button>
+    <button data-tab="history"><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg>History</button>
+    <button data-tab="chat"><svg class="icon" aria-hidden="true"><use href="#icon-chat"/></svg>Chat</button>
+    <button data-tab="settings"><svg class="icon" aria-hidden="true"><use href="#icon-sliders"/></svg>Settings</button>
+  </nav>
+  <div class="date-pill"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg><span id="today"></span></div>
+</header>
+
+<main>
+<!-- ===================== NEW ===================== -->
+<section id="tab-new" class="tab active" aria-labelledby="overview-heading">
+  <div class="page-heading">
+    <div><h1 class="page-title" id="overview-heading">Overview</h1><p>Turn lectures and slides into organised study notes.</p></div>
+  </div>
+  <dl class="card status-strip" aria-label="Workspace status">
+    <div><dt>Graphics</dt><dd id="overview-gpu">Checking…</dd></div>
+    <div><dt>Default AI</dt><dd id="overview-ai">Checking…</dd></div>
+    <div><dt>Transcription</dt><dd id="overview-transcription">Checking…</dd></div>
+    <div><dt>Local tools</dt><dd id="overview-tools">Checking…</dd></div>
+  </dl>
+  <nav class="shortcut-rail" aria-label="Overview shortcuts">
+    <a href="#sources" aria-label="Lecture sources" title="Lecture sources"><svg class="icon" aria-hidden="true"><use href="#icon-upload"/></svg></a>
+    <a href="#generation-options" aria-label="Note options" title="Note options"><svg class="icon" aria-hidden="true"><use href="#icon-sliders"/></svg></a>
+    <a href="#export-options" aria-label="Export options" title="Export options"><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg></a>
+  </nav>
+  <div class="workspace-grid">
+    <section id="sources" class="card composer" aria-labelledby="sources-heading">
+      <h2 id="sources-heading">Lecture sources</h2>
+      <p class="card-intro">Add a recording, YouTube link or slide deck to get started.</p>
+      <div class="row2 source-fields">
+        <div>
+          <label for="urls">YouTube links</label>
+          <textarea id="urls" rows="3" placeholder="Paste one link per line…"></textarea>
+        </div>
+        <div>
+          <div class="field-label">Lecture files</div>
+          <button id="drop" class="drop" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#icon-upload"/></svg>
+            <strong>Drop files or browse</strong>
+            <span class="hint">Video, audio, PowerPoint or PDF</span>
+          </button>
+          <input id="files" type="file" multiple hidden
+            accept=".mp4,.mkv,.webm,.mov,.avi,.m4v,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus,.pptx,.pdf">
+        </div>
+      </div>
+      <ul id="filelist" class="filelist"></ul>
+      <div class="composer-foot">
+        <div id="startmsg" class="msg" role="status"></div>
+        <button id="start" class="primary">Generate notes <span class="button-arrow" aria-hidden="true"><svg class="icon"><use href="#icon-arrow"/></svg></span></button>
+      </div>
+    </section>
+
+    <section class="card activity" aria-labelledby="activity-heading">
+      <div class="jobhead"><h2 id="activity-heading">Note activity</h2><button class="round-action" type="button" aria-label="Open history" title="Open history"><svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button></div>
+      <div class="activity-chart"><div id="activity-ring" aria-hidden="true"></div><div><strong id="activity-total">—</strong><span>Note jobs</span></div></div>
+      <dl class="activity-legend">
+        <div><dt>Completed</dt><dd id="activity-done">—</dd></div>
+        <div><dt>In progress</dt><dd id="activity-pending">—</dd></div>
+        <div><dt>Failed or cancelled</dt><dd id="activity-other">—</dd></div>
+      </dl>
+    </section>
+
+    <section id="generation-options" class="card" aria-labelledby="generation-heading">
+      <h2 id="generation-heading">Note options</h2>
+      <label for="title">Title <span class="hint">(optional)</span></label>
+      <input id="title" placeholder="e.g. Lecture 8 & 9 — Prototype Design">
+      <div class="row2 provider-fields">
+        <div><label for="o_provider">AI provider</label>
+          <select id="o_provider"><option value="openrouter">OpenRouter</option><option value="claude_cli">Claude Code</option></select></div>
+        <div><label for="o_model">Model</label>
+          <input id="o_model" list="modellist" placeholder="provider/model-name">
+          <datalist id="modellist">
+            <option value="anthropic/claude-haiku-5.5"></option>
+            <option value="deepseek/deepseek-v4.1-flash-1017"></option>
+            <option value="tencent/hy4-flash"></option>
+          </datalist></div>
+      </div>
+      <div class="row2">
+        <div><label for="o_detail">Detail</label>
+          <select id="o_detail"><option value="concise">Concise</option><option value="standard">Standard</option><option value="detailed">Detailed</option></select></div>
+        <div><label for="o_language">Language</label><input id="o_language" value="English"></div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="processing-heading">
+      <h2 id="processing-heading">Transcription &amp; visuals</h2>
+      <label for="o_transcript">Transcript source</label>
+      <select id="o_transcript"><option value="parakeet">Parakeet v2 (GPU, best)</option><option value="auto">YouTube captions, else Parakeet</option><option value="captions">YouTube captions only (fastest)</option></select>
+      <label for="o_vision">Diagrams &amp; images</label>
+      <select id="o_vision"><option value="cloud">Describe with the selected AI</option><option value="off">OCR only, no descriptions</option></select>
+      <label class="chk"><input type="checkbox" id="o_ts"> Include timestamps in the timeline</label>
+      <label class="chk"><input type="checkbox" id="o_analyze"> Analyse frames for text and diagrams</label>
+      <label class="chk"><input type="checkbox" id="o_shots"> Embed key screenshots and slide figures</label>
+    </section>
+
+    <section id="export-options" class="card" aria-labelledby="export-heading">
+      <h2 id="export-heading">Format &amp; export</h2>
+      <label for="o_mode">Note format</label>
+      <select id="o_mode">
+        <option value="auto">Auto — review AI suggestion</option>
+        <option value="lecture_notes">Lecture notes</option>
+        <option value="lecture_summary">Lecture summary</option>
+        <option value="meeting_minutes">Meeting minutes</option>
+        <option value="instructions_assignments">Instructions &amp; assignments</option>
+        <option value="workshop_walkthrough">Workshop &amp; walkthrough</option>
+      </select>
+      <p class="hint">In Auto mode, you confirm the suggested format before the AI writes your notes.</p>
+      <label class="chk"><input type="checkbox" id="o_quiz"> Add 10 practice questions with answers</label>
+      <fieldset class="exports">
+        <legend>File types</legend>
+        <label class="chk"><input type="checkbox" class="o_fmt" value="pdf"> PDF</label>
+        <label class="chk"><input type="checkbox" class="o_fmt" value="docx"> Word</label>
+        <label class="chk"><input type="checkbox" class="o_fmt" value="md" checked disabled> Markdown</label>
+      </fieldset>
+    </section>
+
+    <div id="activejob" class="card hidden">
+      <div class="jobhead"><h2 id="aj_title">Working…</h2><button id="aj_cancel" class="ghost">Cancel</button></div>
+      <div id="aj_stage" class="stage" role="status"></div>
+      <div class="progress" role="progressbar" aria-label="Note generation" aria-valuenow="0"><div id="aj_bar"></div></div>
+      <details class="opts"><summary>Live log</summary><pre id="aj_log" class="log"></pre></details>
+      <div id="aj_done" class="hidden"><button id="aj_view" class="primary">Open notes</button></div>
+    </div>
+
+    <div id="approval" class="card hidden">
+      <h2>Approve the format</h2>
+      <div id="ap_slot"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== HISTORY ===================== -->
+<section id="tab-history" class="tab" aria-labelledby="history-heading">
+  <div class="page-heading"><div><h1 class="page-title" id="history-heading" tabindex="-1">History</h1><p>Find, read and download your lecture notes.</p></div></div>
+  <div class="grid-hist">
+    <div class="card"><h2>Notes</h2><p id="history-status" class="hint" role="status"></p><ul id="histlist" class="histlist"></ul></div>
+    <div class="card" id="viewer">
+      <p class="hint">Select an item to read it.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== CHAT ===================== -->
+<section id="tab-chat" class="tab" aria-labelledby="chat-heading">
+  <div class="page-heading"><div><h1 class="page-title" id="chat-heading">Chat</h1><p>Ask questions about one lecture note at a time.</p></div></div>
+  <div class="grid-hist chat-workspace">
+    <aside class="card">
+      <h2>Source</h2>
+      <label for="chat-note">Lecture note</label>
+      <select id="chat-note" disabled><option value="">Loading notes…</option></select>
+      <p id="chat-source-status" class="hint" role="status"></p>
+      <button id="chat-retry" class="ghost hidden" type="button">Retry loading notes</button>
+      <button id="chat-load-retry" class="ghost hidden" type="button">Retry loading conversation</button>
+      <div id="chat-list" class="chat-list" aria-label="Choose a note"></div>
+      <p class="card-intro">Chat sends the selected note and recent messages to the AI provider and model saved in Settings.</p>
+    </aside>
+    <div class="card chat-card">
+      <h2 id="conversation-heading">Conversation</h2>
+      <div class="chat-transcript" tabindex="0" role="region" aria-labelledby="conversation-heading">
+        <div id="chat-empty" class="chat-empty">
+          <svg class="icon" aria-hidden="true"><use href="#icon-chat"/></svg>
+          <p><strong>Study with your notes</strong><br>Ask for a recap, an explanation or a practice question.</p>
+        </div>
+        <div id="chat-log" role="log" aria-labelledby="conversation-heading"></div>
+      </div>
+      <form id="chat-form" class="chat-form">
+        <label for="chat-question">Your question</label>
+        <textarea id="chat-question" rows="2" maxlength="4000" placeholder="What are the key ideas in this lecture?" disabled required></textarea>
+        <div class="composer-foot">
+          <p id="chat-status" class="msg" role="status"></p>
+          <button id="chat-save-retry" class="ghost hidden" type="button">Retry saving conversation</button>
+          <button id="chat-send" class="primary" type="submit" disabled>Send <span class="button-arrow" aria-hidden="true"><svg class="icon"><use href="#icon-arrow"/></svg></span></button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== SETTINGS ===================== -->
+<section id="tab-settings" class="tab" aria-labelledby="settings-heading">
+  <div class="page-heading"><div><h1 class="page-title" id="settings-heading">Settings</h1><p>Set your default AI, adjust motion and check your local tools.</p></div></div>
+  <div class="grid2">
+    <div class="card">
+      <h2>AI connection</h2>
+      <p class="hint">Only your PC talks to the AI. The OpenRouter key is stored in <code>data/settings.json</code> on this computer and is never shown again after saving.</p>
+      <label for="s_provider">Default AI</label>
+      <select id="s_provider"><option value="openrouter">OpenRouter (API key)</option><option value="claude_cli">Claude subscription (Claude Code CLI)</option></select>
+      <label for="s_claude_model">Claude model <span class="hint">alias (<code>sonnet</code>, <code>opus</code>, <code>haiku</code>) or full id</span></label>
+      <input id="s_claude_model">
+      <label for="s_claude_effort">Claude effort</label>
+      <select id="s_claude_effort"><option value="default">Model default</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="xhigh">Extra high</option><option value="max">Max</option></select>
+      <label for="s_key">OpenRouter API key <span id="s_keyhint" class="hint"></span></label>
+      <input id="s_key" type="password" placeholder="sk-or-… (leave empty to keep the saved key)" autocomplete="off">
+      <div class="field-label"><label for="s_or_model">OpenRouter model</label> <button id="s_loadmodels" class="link">load list</button></div>
+      <input id="s_or_model" list="s_modellist"><datalist id="s_modellist">
+        <option value="openai/gpt-6.1-terra"></option>
+        <option value="anthropic/claude-haiku-5.5"></option>
+        <option value="deepseek/deepseek-v4.1-flash-1017"></option>
+        <option value="tencent/hy4-flash"></option>
+      </datalist>
+      <label for="s_or_effort">OpenRouter reasoning effort</label>
+      <select id="s_or_effort"><option value="default">Model default</option><option value="none">None</option><option value="minimal">Minimal</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="xhigh">Extra high</option><option value="max">Max</option></select>
+      <p class="hint">Available levels vary by model and provider. Unsupported settings may be rejected; choose Model default if needed. Higher effort can increase cost and response time.</p>
+      <button id="s_save" class="primary">Save as defaults</button>
+      <div id="s_msg" class="msg" role="status"></div>
+    </div>
+    <div class="card">
+      <h2>System check</h2>
+      <div id="chips" class="chips"></div>
+      <table id="systable" class="systable"></table>
+      <button id="s_refresh" class="ghost">Re-check</button>
+      <div id="s_checkmsg" class="msg" role="status"></div>
+    </div>
+    <section class="card" aria-labelledby="motion-heading">
+      <h2 id="motion-heading">Motion</h2>
+      <p class="card-intro" id="motion-hint">Expressive adds movement. Subtle uses quick fades. Your device’s reduced-motion setting takes priority.</p>
+      <div class="motion-controls" role="group" aria-labelledby="motion-heading" aria-describedby="motion-hint">
+        <button type="button" class="ghost" data-motion-mode="expressive" aria-pressed="true">Expressive</button>
+        <button type="button" class="ghost" data-motion-mode="subtle" aria-pressed="false">Subtle</button>
+      </div>
+    </section>
+  </div>
+</section>
+</main>
+<script src="/static/app.js?v=13"></script>
+</body>
+</html>
