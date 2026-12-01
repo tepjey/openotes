@@ -131,7 +131,8 @@ def status(refresh: bool = False):
             "deno": bool(shutil.which("deno")),
         },
         "claude": llm.claude_status(),
-        "parakeet_model": asr.model_present(),
+        "parakeet_model": asr.model_present("parakeet-v2"),
+        "asr_models": asr.models_status(),
         "settings": config.public_settings(),
     }
     _status_cache.update(t=time.time(), v=v)

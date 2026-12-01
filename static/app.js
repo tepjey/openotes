@@ -90,7 +90,11 @@ function renderSystem() {
   const s = status, row = (a, b, cls) => tb.append(el('tr', {}, el('td', { textContent: a }), el('td', { textContent: b, className: cls || '' })));
   row('GPU', `${s.gpu.name} ${s.gpu.memory ? '(' + s.gpu.memory + ')' : ''}`);
   row('Claude Code CLI', s.claude.found ? (s.claude.logged_in ? 'signed in (' + s.claude.method + ')' : 'installed, NOT signed in: run  claude auth login') : 'not installed');
-  row('Parakeet v2 model', s.parakeet_model ? 'downloaded' : 'not yet (auto-downloads, ~2.5 GB)');
+  if (s.asr_models) {
+    Object.values(s.asr_models).forEach(m => row(m.label, m.downloaded ? 'downloaded' : `not yet (auto-downloads, ${m.detail})`));
+  } else {
+    row('Parakeet v2 model', s.parakeet_model ? 'downloaded' : 'not yet (auto-downloads, ~2.5 GB)');
+  }
   Object.entries(s.tools).forEach(([k, v]) => row(k, v ? 'found' : 'MISSING', v ? 'st-done' : 'st-error'));
 }
 function fillSettingsForm() {
@@ -106,7 +110,7 @@ function fillOptionForm() {
   $('#o_provider').value = s.provider; syncModelField();
   $('#o_detail').value = s.detail; $('#o_language').value = s.language;
   $('#o_mode').value = s.output_mode || 'auto'; $('#o_ts').checked = s.timestamps !== false;
-  $('#o_transcript').value = s.transcript_mode; $('#o_vision').value = s.vision_backend;
+  $('#o_transcript').value = s.transcript_mode; $('#o_asr_model').value = s.asr_model || 'parakeet-v2'; $('#o_vision').value = s.vision_backend;
   $('#o_analyze').checked = s.analyze_visuals; $('#o_shots').checked = s.include_screenshots; $('#o_quiz').checked = s.add_quiz;
   $$('.o_fmt').forEach(c => { if (c.value !== 'md') c.checked = s.formats.includes(c.value); });
 }
@@ -174,7 +178,7 @@ function renderFiles() {
 function readOptions() {
   const p = $('#o_provider').value, m = $('#o_model').value.trim();
   const o = { provider: p, detail: $('#o_detail').value, language: $('#o_language').value.trim() || 'English',
-    transcript_mode: $('#o_transcript').value, vision_backend: $('#o_vision').value, analyze_visuals: $('#o_analyze').checked,
+    transcript_mode: $('#o_transcript').value, asr_model: $('#o_asr_model').value, vision_backend: $('#o_vision').value, analyze_visuals: $('#o_analyze').checked,
     include_screenshots: $('#o_shots').checked, add_quiz: $('#o_quiz').checked,
     output_mode: $('#o_mode').value, timestamps: $('#o_ts').checked,
     formats: $$('.o_fmt').filter(c => c.checked && c.value !== 'md').map(c => c.value) };

@@ -68,11 +68,13 @@ def _process_media(k: int, item: dict, jd: Path, st: dict, ctl) -> dict:
     ctl.check()
 
     if blocks is None:
-        ctl.log("Transcribing with NVIDIA Parakeet v2…")
+        asr_key = st.get("asr_model") or "parakeet-v2"
+        label = asr.model_label(asr_key)
+        ctl.log(f"Transcribing with {label}…")
         wav = media.to_wav16k(med, vdir / "audio.wav")
-        segs = asr.transcribe(wav, ctl.log)
+        segs = asr.transcribe(wav, ctl.log, model_key=asr_key)
         blocks = asr.group_segments(segs)
-        source = f"NVIDIA Parakeet v2 ({asr.provider_name().replace('ExecutionProvider', '')})"
+        source = f"{label} ({asr.provider_name().replace('ExecutionProvider', '')})"
         wav.unlink(missing_ok=True)
         if not blocks:
             raise RuntimeError(f"No speech detected in {name}")

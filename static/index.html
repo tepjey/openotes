@@ -111,7 +111,13 @@
     <section class="card" aria-labelledby="processing-heading">
       <h2 id="processing-heading">Transcription &amp; visuals</h2>
       <label for="o_transcript">Transcript source</label>
-      <select id="o_transcript"><option value="parakeet">Parakeet v2 (GPU, best)</option><option value="auto">YouTube captions, else Parakeet</option><option value="captions">YouTube captions only (fastest)</option></select>
+      <select id="o_transcript"><option value="parakeet">Local speech-to-text (GPU/CPU)</option><option value="auto">YouTube captions, else local STT</option><option value="captions">YouTube captions only (fastest)</option></select>
+      <label for="o_asr_model">Speech-to-text model</label>
+      <select id="o_asr_model">
+        <option value="parakeet-v2">Parakeet TDT 0.6B v2 (English, ~2.5 GB)</option>
+        <option value="parakeet-v3">Parakeet TDT 0.6B v3 (25 European languages, ~2.5 GB)</option>
+        <option value="whisper-large-v3">Whisper Large v3 int8 (99+ languages, ~1.6 GB)</option>
+      </select>
       <label for="o_vision">Diagrams &amp; images</label>
       <select id="o_vision"><option value="cloud">Describe with the selected AI</option><option value="off">OCR only, no descriptions</option></select>
       <label class="chk"><input type="checkbox" id="o_ts"> Include timestamps in the timeline</label>

@@ -16,6 +16,46 @@ SETTINGS_FILE = DATA / "settings.json"
 PARAKEET_DIR = MODELS / "parakeet-tdt-0.6b-v2-onnx"
 PARAKEET_REPO = "istupakov/parakeet-tdt-0.6b-v2-onnx"
 
+ASR_MODELS = {
+    "parakeet-v2": {
+        "label": "NVIDIA Parakeet TDT 0.6B v2",
+        "detail": "English, ~2.5 GB",
+        "repo": "istupakov/parakeet-tdt-0.6b-v2-onnx",
+        "dir": MODELS / "parakeet-tdt-0.6b-v2-onnx",
+        "loader": "nemo-parakeet-tdt-0.6b-v2",
+        "marker": "encoder-model.onnx",
+        "patterns": ["*.onnx", "*.onnx.data", "*.txt", "*.json"],
+        "quantization": None,
+    },
+    "parakeet-v3": {
+        "label": "NVIDIA Parakeet TDT 0.6B v3",
+        "detail": "25 European languages, ~2.5 GB",
+        "repo": "istupakov/parakeet-tdt-0.6b-v3-onnx",
+        "dir": MODELS / "parakeet-tdt-0.6b-v3-onnx",
+        "loader": "nemo-parakeet-tdt-0.6b-v3",
+        "marker": "encoder-model.onnx",
+        "patterns": ["*.onnx", "*.onnx.data", "*.txt", "*.json"],
+        "quantization": None,
+    },
+    "whisper-large-v3": {
+        "label": "OpenAI Whisper Large v3 (int8)",
+        "detail": "99+ languages, ~1.6 GB",
+        "repo": "onnx-community/whisper-large-v3-ONNX",
+        "dir": MODELS / "whisper-large-v3-onnx",
+        "loader": "whisper",
+        "marker": "onnx/encoder_model_int8.onnx",
+        "patterns": [
+            "onnx/encoder_model_int8.onnx*",
+            "onnx/decoder_model_merged_int8.onnx*",
+            "vocab.json",
+            "added_tokens.json",
+            "config.json",
+            "preprocessor_config.json",
+        ],
+        "quantization": "int8",
+    },
+}
+
 for p in (DATA, JOBS, MODELS):
     p.mkdir(parents=True, exist_ok=True)
 
@@ -28,6 +68,7 @@ DEFAULTS = {
     "claude_effort": "default",          # default | low | medium | high | xhigh | max
     "vision_backend": "cloud",           # cloud (same provider) | off
     "transcript_mode": "parakeet",       # parakeet | captions | auto
+    "asr_model": "parakeet-v2",          # key of ASR_MODELS
     "output_mode": "auto",               # auto (AI suggests, you approve) | any key of prompts.MODES
     "timestamps": True,                  # time prefixes in the "What happened" timeline
     "detail": "standard",                # concise | standard | detailed
