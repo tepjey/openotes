@@ -1,24 +1,60 @@
+<div align="center">
+
+<img src="logo.png" alt="openotes logo" width="88" />
+
 # openotes
 
-Turns YouTube videos, YouTube Shorts, Instagram Reels/videos, TikTok videos, local recordings, and lecture slides (`.pptx` / `.pdf`) into organised study notes (Markdown, PDF, Word). Runs locally on your PC; only the AI synthesis/vision step talks to OpenRouter (or your local Ollama / LM Studio server).
+**Turn lectures, short-form videos, audio recordings, and slide decks into structured study notes — locally.**
 
-## Quick Start (Windows)
+[![Python](https://img.shields.io/badge/Python-3.10--3.12-3776AB?logo=python&logoColor=white)](#quick-start)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Local_Web_App-009688?logo=fastapi&logoColor=white)](#how-it-works)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-### 1. Prerequisites
+</div>
+
+---
+
+**openotes** runs on your PC and transforms **YouTube videos, YouTube Shorts, Instagram Reels, TikToks, local video/audio files, and `.pptx` / `.pdf` slides** into formatted **Markdown, PDF, and Word** notes with clickable timestamps, extracted figures, and a built-in **Ask AI** chat panel.
+
+## Table of Contents
+
+- [Key Features](#key-features)
+- [Quick Start](#quick-start)
+- [First-Run Setup & Downloads](#first-run-setup--downloads)
+- [AI Connections](#ai-connections)
+- [How It Works](#how-it-works)
+- [Local Data & Privacy](#local-data--privacy)
+- [License](#license)
+
+---
+
+## Key Features
+
+- **Multi-Source Input & Validation** — Paste YouTube, Shorts, Instagram Reels, or TikTok links (one per line) and/or drag-and-drop multiple files (`MP4`, `MKV`, `WEBM`, `MOV`, `AVI`, `M4V`, `MP3`, `WAV`, `M4A`, `AAC`, `FLAC`, `OGG`, `OPUS`, `PPTX`, `PDF`) with instant client-side validation.
+- **Smart Auto Transcript + Frame/OCR Fallback** — Uses video captions when available and falls back to local GPU/CPU speech-to-text (**NVIDIA Parakeet TDT 0.6B v3** or **Whisper Large v3**). If a video has no audio track or no spoken speech (e.g. visual/text-only Reels), it automatically falls back to **frame sampling + EasyOCR (GPU → CPU → Tesseract)** and vision figure analysis.
+- **Auto Format Selection & Presets** — Keep **Auto format** on to let the AI pick the best template (**Lecture notes**, **Lecture summary**, **Meeting minutes**, **Instructions & assignments**, or **Workshop & walkthrough**) and generate immediately, or pick a 1-click preset (**Study**, **Quick recap**, **Meeting minutes**, **Workshop**).
+- **Merged Note Reader & Ask AI Chat** — Completed notes open directly in **History** with clickable video timestamps, inline Markdown editing, PDF/Word/Markdown downloads, **Regenerate…** (re-using cached transcripts, OCR, and figure descriptions), and a side-by-side **Ask AI about this note** chat panel.
+- **Guided Onboarding & In-App Tool Manager** — Includes a 2-step first-run setup wizard, a 4-stop interactive spotlight walkthrough, a **System Check** readiness modal, and an in-app **Downloads & Setup** panel.
+
+---
+
+## Quick Start
+
+### 1. Prerequisites (Windows)
+
 - **Python 3.10–3.12** (3.12 recommended) — check **"Add python.exe to PATH"** during installation.
 - **ffmpeg** (required for audio/video processing):
   ```powershell
   winget install Gyan.FFmpeg
   ```
-- **Optional tools** (for full feature support):
+- **Optional external tools** (can also be installed from **Settings → Downloads & Setup** inside the app):
   - **Deno** (recommended for YouTube downloads via `yt-dlp`): `winget install DenoLand.Deno`
   - **LibreOffice** (for `.pptx` slide rendering): `winget install TheDocumentFoundation.LibreOffice`
+  - **Tesseract OCR** (secondary OCR fallback): `winget install UB-Mannheim.TesseractOCR`
   - **Microsoft Edge or Google Chrome** (used headless for PDF export)
-  - **Tesseract OCR** (fallback OCR if EasyOCR is unavailable): `winget install UB-Mannheim.TesseractOCR`
-  - **NVIDIA GPU** (optional): CUDA-capable GPU is auto-detected during setup for faster Parakeet ASR & EasyOCR; falls back to CPU otherwise.
+  - **NVIDIA GPU** (optional): CUDA 12.8 is auto-detected by `setup.bat` for faster Parakeet ASR & EasyOCR; falls back to CPU otherwise.
 
-### 2. Install & Run
-Clone the repository and double-click **`run.bat`** (or run **`setup.bat`** first):
+### 2. Install & Launch
 
 ```powershell
 git clone https://github.com/tepjey/openotes.git
@@ -27,42 +63,54 @@ cd openotes
 .\run.bat
 ```
 
-`setup.bat` creates `.venv`, installs PyTorch (with CUDA 12.8 if an NVIDIA GPU is detected) and all Python dependencies in `requirements.txt`.
-`run.bat` launches the local server and opens **http://127.0.0.1:8765** in your browser. Close the terminal window to stop the server.
+- `setup.bat` creates `.venv`, detects an NVIDIA GPU, and installs PyTorch (CUDA 12.8 or CPU) plus all dependencies from `requirements.txt`.
+- `run.bat` starts the local FastAPI server and opens **http://127.0.0.1:8765** in your browser. Close the terminal window to stop the server.
 
-> **First run note:** The first transcription job downloads the Parakeet speech-to-text model (~2.5 GB) into `models/`.
+---
+
+## First-Run Setup & Downloads
+
+On your first launch, an interactive **2-step setup wizard** and **4-stop spotlight tour** guide you through:
+1. Choosing **Local AI (Ollama)** (free, offline, 1-click pull/install) or **OpenRouter** (cloud models).
+2. Pre-downloading speech-to-text weights (**Parakeet v3**, **Whisper Large v3**) and external tools (**ffmpeg**, **Deno**, **LibreOffice**, **Tesseract**) directly in **Settings → Downloads & Setup**, with live progress and a **System Check** score.
+
+---
 
 ## AI Connections
 
-Configure your AI provider in the web UI under **Settings**:
+Configure or switch providers anytime under **Settings → AI connection**:
 
-- **OpenRouter**: Paste your OpenRouter API key and click *Load list* to pick any model (including `:free` models). Your key is stored locally in `data/settings.json` only and is never sent back to the browser.
-- **Local AI (Ollama / LM Studio)** (100% offline & free): Run [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) locally, set the server URL (default `http://127.0.0.1:11434/v1` for Ollama) and model (e.g., `gemma3:12b` or `qwen3:8b`), and click *Load list*.
+| Provider | Default Model | Cost & Privacy | Notes |
+|---|---|---|---|
+| **Local AI (Ollama / LM Studio)** | `gemma3:12b` | Free & 100% offline | Default endpoint `http://127.0.0.1:11434/v1`; load installed models in-app |
+| **OpenRouter** | `deepseek/deepseek-v4.1-flash-1017` | Pay-per-use or `:free` models | API key is saved locally in `data/settings.json` and never sent back to the browser |
+
+---
 
 ## How It Works
 
-| Step | Tool | Runs on |
+| Stage | Tooling | Execution |
 |---|---|---|
-| Captions / download | `yt-dlp` (+ Deno for YouTube's JS challenge) | CPU |
-| Speech-to-text | NVIDIA **Parakeet TDT 0.6B v3** or **Whisper Large v3 (int8)** (ONNX) + Silero VAD | **GPU** (CUDA) / CPU fallback |
-| Video frames | `ffmpeg` → perceptual-hash de-duplication | CPU |
-| On-screen / slide-image text | EasyOCR (Tesseract fallback) | **GPU** / CPU fallback |
-| Slide text, speaker notes, pictures | `python-pptx`; LibreOffice → PDF → page images | CPU |
-| Diagram / figure descriptions | OpenRouter or Local AI vision model | Cloud / Local |
-| Writing & chatting with notes | OpenRouter or Local AI (Ollama / LM Studio) | Cloud / Local |
-| Export | Headless Edge/Chrome → PDF, `pandoc` → Word (`.docx`) | CPU |
+| Captions & media download | `yt-dlp` (+ Deno for YouTube JS challenges) | CPU |
+| Speech-to-text | NVIDIA **Parakeet TDT 0.6B v3** or **Whisper Large v3 (int8)** (ONNX) + Silero VAD | **GPU** (CUDA) / CPU |
+| Frame sampling & de-duplication | `ffmpeg` + perceptual hash (`imagehash`) | CPU |
+| On-screen / slide OCR | **EasyOCR** (GPU → CPU fallback) → Tesseract fallback | **GPU** / CPU |
+| Slide decks | `python-pptx`, `pypdf`, LibreOffice → PDF → page images | CPU |
+| Vision figure descriptions | OpenRouter or Local AI vision model | Cloud / Local |
+| Note synthesis & Q&A chat | OpenRouter or Local AI (Ollama / LM Studio) | Cloud / Local |
+| Document export | Headless Edge/Chrome → PDF, `pandoc` → Word (`.docx`), Markdown | CPU |
 
-Per job you can choose: AI provider and model, detail level (`concise` / `standard` / `detailed`), transcript source (Parakeet, YouTube captions, or captions-with-Parakeet-fallback), video frame analysis, diagram descriptions, screenshots in notes, practice questions, and output formats.
-
-**Output format** can be chosen up front or left on **Auto**: the app inspects the recording, suggests one of **Lecture notes**, **Lecture summary**, **Meeting minutes**, **Instructions & assignments**, or **Workshop & walkthrough** with a one-line reason, and waits for your confirmation before writing. Every format opens with a **"What happened"** timeline with clickable timestamps. **History → Regenerate** rewrites notes with another model/style/format while reusing the cached transcript, OCR, and figure descriptions.
+---
 
 ## Local Data & Privacy
 
-- The server binds to `127.0.0.1` only and rejects cross-site POST requests.
-- `data/jobs/<id>/` stores per-job outputs (`notes.md`, `.pdf`, `.docx`), `figures/`, `context.json`, and logs.
-- `data/settings.json` stores your local preferences and OpenRouter key (excluded from Git via `.gitignore`).
-- Speech recognition can mishear names and figure descriptions come from an AI model—always review generated notes before relying on them for exams or critical work.
-- Respect the terms of service of YouTube, Anthropic, and OpenRouter, and only download videos you are permitted to use.
+- The server binds to **`127.0.0.1` only** and rejects cross-site `POST` requests.
+- `data/jobs/<id>/` stores per-job notes (`notes.md`, `notes.pdf`, `notes.docx`), extracted `figures/`, `context.json`, chat conversations, and logs.
+- `data/settings.json` stores your local preferences and API key (excluded from Git via `.gitignore`).
+- Speech recognition and AI vision/synthesis can make mistakes — always review generated notes before relying on them for exams or critical work.
+- Respect the terms of service of YouTube, Instagram, TikTok, and your AI providers, and only download media you are permitted to use.
+
+---
 
 ## License
 
