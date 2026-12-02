@@ -28,6 +28,7 @@ __pycache__/
 skills-lock.json
 hf-launch/
 promo-video/
+promo-posts/
 
 # Editor / OS files
 .vscode/

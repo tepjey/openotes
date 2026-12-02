@@ -140,7 +140,13 @@ body{
 main{flex:1;width:100%;max-width:1280px;margin:0 auto;padding:18px 28px 28px}
 .tab{display:none;position:relative}.tab.active{display:block}
 #tab-new.active{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 104px);gap:22px}
-.hero-stage{display:grid;justify-items:center;text-align:center;gap:8px;margin-bottom:4px}
+.hero-stage{display:grid;justify-items:center;text-align:center;gap:12px;margin-bottom:4px}
+.hero-quill{width:64px;height:64px;display:flex;align-items:center;justify-content:center}
+.hero-quill-line{stroke:#3B6BFF;stroke-dasharray:52;stroke-dashoffset:52;animation:heroDrawInk 2.8s ease-in-out infinite}
+.hero-quill-nib{stroke:#3B6BFF;fill:rgba(59,107,255,.16);transform-origin:20% 80%;animation:heroQuillWrite 2.8s ease-in-out infinite}
+@keyframes heroQuillWrite{0%,100%{transform:translate(-8px,0) rotate(-4deg)}45%{transform:translate(10px,-2px) rotate(5deg)}75%{transform:translate(12px,-4px) rotate(0deg)}}
+@keyframes heroDrawInk{0%{stroke-dashoffset:52;opacity:.2}45%,80%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:-52;opacity:0}}
+@media (prefers-reduced-motion:reduce){.hero-quill-nib,.hero-quill-line{animation:none;stroke-dashoffset:0;opacity:1}}
 .hero-title{margin:0;font-size:clamp(28px,3.2vw,38px);font-weight:500;line-height:1.16;letter-spacing:-.035em;color:var(--muted)}
 .hero-title span{color:var(--ink);font-weight:700}
 
