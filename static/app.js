@@ -23,9 +23,22 @@ function setBusy(button, busy) {
 
 let status = null, files = [], activeJob = null, pollTimer = null, logPos = 0, viewing = null, editorState = null;
 
-/* ---------------- motion ---------------- */
+/* ---------------- motion & theme ---------------- */
 document.documentElement.dataset.motion = 'expressive';
-try { localStorage.removeItem('openotes.theme'); localStorage.removeItem('openotes.style'); } catch {}
+try { localStorage.removeItem('openotes.style'); } catch {}
+function applyTheme(dark) {
+  if (dark) document.documentElement.dataset.theme = 'dark';
+  else delete document.documentElement.dataset.theme;
+  const t = $('#theme-toggle');
+  if (t) t.checked = dark;
+  try { localStorage.setItem('openotes.theme', dark ? 'dark' : 'light'); } catch {}
+}
+(() => {
+  let dark = false;
+  try { dark = localStorage.getItem('openotes.theme') === 'dark'; } catch {}
+  applyTheme(dark);
+  $('#theme-toggle')?.addEventListener('change', e => applyTheme(e.target.checked));
+})();
 
 /* ---------------- tabs ---------------- */
 $$('.top-nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
@@ -186,10 +199,11 @@ function fillOptionForm() {
   $('#o_detail').value = s.detail; syncDetailHint();
   $('#o_transcript').value = s.transcript_mode; $('#o_asr_model').value = s.asr_model || 'parakeet-v3'; $('#o_vision').value = s.vision_backend;
   syncLanguageOptions(s.language);
-  $('#o_mode').value = s.output_mode || 'auto'; $('#o_ts').checked = s.timestamps !== false;
+  $('#o_mode').value = s.output_mode || 'auto'; $('#o_style').value = s.note_style || 'auto'; $('#o_ts').checked = s.timestamps !== false;
   $('#o_analyze').checked = s.analyze_visuals; $('#o_shots').checked = s.include_screenshots; $('#o_quiz').checked = s.add_quiz;
   $$('.o_fmt').forEach(c => { if (c.value !== 'md') c.checked = s.formats.includes(c.value); });
   syncAutoFormatFromMode();
+  syncAutoStyleFromStyle();
   updateLaunchSummary();
   updateStartButton();
 }
@@ -229,6 +243,41 @@ function syncAutoFormatFromMode() {
   wrap.classList.toggle('hidden', isAuto);
   if (!isAuto) sel.value = oMode.value;
 }
+const STYLE_ITEMS = [
+  { id: 'auto', name: 'Auto (AI picks per input)', badge: 'Recommended', desc: 'AI inspects your video or slides and automatically chooses the best note-taking method.' },
+  { id: 'cornell', name: 'Cornell', badge: 'Lectures & exam review', desc: '2-column Cue/Recall prompts + Notes table with a 3–5 sentence summary.' },
+  { id: 'outline', name: 'Outline', badge: 'Structured talks & SOPs', desc: 'Indented hierarchy (Main ideas → Supporting points → Evidence).' },
+  { id: 'mapping', name: 'Mapping / Mind Map', badge: 'Systems & brainstorms', desc: 'Central concept branching into subtopics and cross-links.' },
+  { id: 'charting', name: 'Charting', badge: 'Comparisons & lists', desc: 'Structured comparison table with labeled columns and scannable rows.' },
+  { id: 'sentence', name: 'Sentence', badge: 'Fast / dense talks', desc: 'Numbered sequential thoughts with [?] and [->] follow-up markers.' },
+  { id: 'zettelkasten', name: 'Zettelkasten', badge: 'Research & theory', desc: 'Atomic, self-contained idea cards with [[links]] and a cluster index.' },
+  { id: 'boxing', name: 'Boxing', badge: 'Workshops & slides', desc: 'Self-contained topic cards (Key point, Evidence, Open question, Action).' },
+  { id: 'flow', name: 'Flow Notes', badge: 'Critiques & intuition', desc: 'Concept-first synthesis using -> causal arrows, analogies & questions.' },
+  { id: 'qec', name: 'Q/E/C', badge: 'Argument-driven talks', desc: 'Question → Evidence → Conclusion blocks for conceptual reasoning.' },
+  { id: 'evergreen', name: 'Evergreen Notes', badge: 'Reusable principles', desc: 'Declarative claim-titled notes written in your own words with [[links]].' },
+  { id: 'para', name: 'PARA', badge: 'Projects & planning', desc: 'Sorted by actionability into Projects, Areas, Resources, and Archive.' },
+];
+const STYLE_DESCRIPTIONS = Object.fromEntries(STYLE_ITEMS.map(x => [x.id, x.desc]));
+function persistNoteStyle(val) {
+  if (status?.settings) status.settings.note_style = val;
+  post('/api/settings', { note_style: val }).catch(() => {});
+}
+function syncStyleHint() {
+  const v = $('#o_style')?.value || 'auto';
+  const h = $('#o_style_hint');
+  if (h) h.textContent = STYLE_DESCRIPTIONS[v] || '';
+  const btnTxt = $('#o_style_text');
+  if (btnTxt) btnTxt.textContent = v === 'auto' ? 'Auto (AI picks per input)' : (STYLE_LABELS[v] || 'Outline');
+}
+function syncAutoStyleFromStyle() {
+  const toggle = $('#auto-style-toggle'), pill = $('#style-pill'), pillTxt = $('#style-pill-text'), oStyle = $('#o_style');
+  if (!toggle || !oStyle) return;
+  const isAuto = oStyle.value === 'auto';
+  toggle.checked = isAuto;
+  if (pill) pill.classList.toggle('hidden', isAuto);
+  if (!isAuto && pillTxt) pillTxt.textContent = STYLE_LABELS[oStyle.value] || 'Outline';
+  syncStyleHint();
+}
 function updateLaunchSummary() {
   const elSum = $('#launch-summary');
   if (!elSum) return;
@@ -240,8 +289,10 @@ function updateLaunchSummary() {
   const detail = $('#o_detail').selectedOptions[0]?.textContent || 'Standard';
   const modeVal = $('#o_mode').value;
   const mode = modeVal === 'auto' ? 'Auto format' : (MODE_LABELS[modeVal] || $('#inline_mode')?.selectedOptions[0]?.textContent || 'Notes');
+  const styleVal = $('#o_style')?.value || 'auto';
+  const style = styleVal === 'auto' ? 'Auto style' : (STYLE_LABELS[styleVal] || 'Outline');
   const fmts = [...$$('.o_fmt').filter(c => c.checked && c.value !== 'md').map(c => c.value.toUpperCase()), 'MD'];
-  elSum.textContent = `${prov} · ${stt} · ${detail} · ${mode} · ${fmts.join(' + ')}`;
+  elSum.textContent = `${prov} · ${stt} · ${detail} · ${mode} · ${style} · ${fmts.join(' + ')}`;
 }
 const PRESETS = {
   study: { detail: 'detailed', mode: 'lecture_notes', quiz: true },
@@ -287,6 +338,21 @@ $('#inline_mode')?.addEventListener('change', () => {
   updateLaunchSummary();
 });
 $('#o_mode')?.addEventListener('change', syncAutoFormatFromMode);
+$('#auto-style-toggle')?.addEventListener('change', () => {
+  const cur = $('#o_style').value;
+  const next = $('#auto-style-toggle').checked ? 'auto' : (cur && cur !== 'auto' ? cur : 'outline');
+  $('#o_style').value = next;
+  syncAutoStyleFromStyle();
+  updateLaunchSummary();
+  persistNoteStyle(next);
+});
+$('#style-pill')?.addEventListener('click', () => openStylePopup($('#o_style')));
+$('#o_style_btn')?.addEventListener('click', () => openStylePopup($('#o_style')));
+$('#o_style')?.addEventListener('change', () => {
+  syncAutoStyleFromStyle();
+  updateLaunchSummary();
+  persistNoteStyle($('#o_style').value);
+});
 $('#urls')?.addEventListener('input', () => {
   const msg = $('#startmsg');
   const { error } = validateUrls();
@@ -455,6 +521,23 @@ function openLanguagePopup(input) {
   $('#mp-search').focus();
 }
 
+function openStylePopup(input) {
+  mpState.mode = 'style';
+  mpState.input = input;
+  mpState.activeIdx = -1;
+  mpState.error = '';
+  $('#model-popup').setAttribute('aria-label', 'Select note style');
+  $('#mp-search').placeholder = 'Search note styles';
+  $('#mp-free').classList.add('hidden');
+  $('#mp-vision').classList.add('hidden');
+  $('#mp-refresh').classList.add('hidden');
+  $('#mp-search').value = '';
+  $('#model-backdrop').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  renderModelPopup();
+  $('#mp-search').focus();
+}
+
 function closeModelPopup() {
   $('#model-backdrop').classList.add('hidden');
   if ($('#options-backdrop')?.classList.contains('hidden') ?? true) document.body.style.overflow = '';
@@ -465,6 +548,30 @@ function renderModelPopup() {
   const list = $('#mp-list'); list.replaceChildren();
   const q = $('#mp-search').value.trim().toLowerCase();
   const cur = (mpState.input?.value || '').trim();
+  if (mpState.mode === 'style') {
+    list.append(el('div', { className: 'mp-group', textContent: 'Choose a note-taking method' }));
+    const matches = STYLE_ITEMS.filter(s => !q || s.name.toLowerCase().includes(q) || s.badge.toLowerCase().includes(q) || s.desc.toLowerCase().includes(q));
+    if (!matches.length) {
+      list.append(el('div', { className: 'mp-empty', textContent: 'No note styles match your search.' }));
+      return;
+    }
+    matches.forEach((s, idx) => {
+      const sel = s.id === cur;
+      list.append(el('button', {
+        type: 'button', role: 'option',
+        className: 'mp-item is-rec' + (sel ? ' is-selected' : '') + (idx === mpState.activeIdx ? ' is-active' : ''),
+        'aria-selected': sel ? 'true' : 'false',
+        onclick: () => selectModel(s.id),
+      },
+      el('div', { className: 'mp-rec' },
+        el('div', { className: 'mp-main' },
+          el('span', { className: 'mp-check', textContent: sel ? '✓' : '' }),
+          el('span', { className: 'mp-name', textContent: s.name }),
+          el('span', { className: 'mp-badge tier', textContent: s.badge })),
+        el('div', { className: 'mp-why', textContent: s.desc }))));
+    });
+    return;
+  }
   if (mpState.mode === 'language') {
     const langs = activeLanguages();
     const sttName = $('#o_asr_model')?.value === 'whisper-large-v3' ? 'Whisper Large v3' : 'Parakeet TDT 0.6B v3';
@@ -717,7 +824,7 @@ function readOptions() {
   const o = { provider: p, detail: $('#o_detail').value, language: $('#o_language').value.trim() || 'English',
     transcript_mode: $('#o_transcript').value, asr_model: $('#o_asr_model').value, vision_backend: $('#o_vision').value, analyze_visuals: $('#o_analyze').checked,
     include_screenshots: $('#o_shots').checked, add_quiz: $('#o_quiz').checked,
-    output_mode: $('#o_mode').value, timestamps: $('#o_ts').checked,
+    output_mode: $('#o_mode').value, note_style: $('#o_style')?.value || 'auto', timestamps: $('#o_ts').checked,
     formats: $$('.o_fmt').filter(c => c.checked && c.value !== 'md').map(c => c.value) };
   if (m) o[p === 'local' ? 'local_model' : 'openrouter_model'] = m;
   return o;
@@ -758,7 +865,7 @@ function watchJob(id, title) {
   $('#aj_done').classList.add('hidden');
   $('#approval').classList.add('hidden'); $('#ap_slot').replaceChildren();
   $('#aj_title').textContent = title || 'Working…'; $('#aj_log').textContent = ''; setProgress(0);
-  const ajFmt = $('#aj_format'); if (ajFmt) { ajFmt.textContent = ''; ajFmt.classList.add('hidden'); }
+  const ajFmt = $('#aj_format'); if (ajFmt) { ajFmt.textContent = ''; ajFmt.dataset.fmt = ''; ajFmt.dataset.style = ''; ajFmt.classList.add('hidden'); }
   $('#aj_stage').textContent = 'Checking job progress…'; $('#aj_stage').classList.add('live');
   $('#aj_cancel').classList.remove('hidden');
   clearTimeout(pollTimer); pollTimer = setTimeout(poll, 0);
@@ -778,11 +885,22 @@ async function poll() {
   const log = $('#aj_log');
   if (j.logs.length) {
     log.textContent += j.logs.join('\n') + '\n'; log.scrollTop = log.scrollHeight;
+    const ajFmt = $('#aj_format');
     for (const line of j.logs) {
-      const m = line.match(/Format chosen:\s*(.+)$/) || line.match(/Suggested format:\s*([^—]+)/);
-      if (m) {
-        const ajFmt = $('#aj_format');
-        if (ajFmt) { ajFmt.textContent = 'Format chosen: ' + m[1].trim(); ajFmt.classList.remove('hidden'); }
+      const mf = line.match(/Format chosen:\s*(.+)$/) || line.match(/Suggested format:\s*([^—(]+)/);
+      const ms = line.match(/Style chosen:\s*(.+)$/);
+      if (mf && ajFmt) {
+        ajFmt.dataset.fmt = mf[1].trim();
+      }
+      if (ms && ajFmt) {
+        ajFmt.dataset.style = ms[1].trim();
+      }
+      if ((mf || ms) && ajFmt && (ajFmt.dataset.fmt || ajFmt.dataset.style)) {
+        const parts = [];
+        if (ajFmt.dataset.fmt) parts.push(`Format: ${ajFmt.dataset.fmt}`);
+        if (ajFmt.dataset.style) parts.push(`Style: ${ajFmt.dataset.style}`);
+        ajFmt.textContent = parts.join(' · ');
+        ajFmt.classList.remove('hidden');
       }
     }
   }
@@ -833,6 +951,9 @@ $('#aj_cancel').onclick = async () => {
 /* ---------------- format approval ---------------- */
 const MODE_LABELS = { lecture_notes: 'Lecture notes', lecture_summary: 'Lecture summary', meeting_minutes: 'Meeting minutes',
   instructions_assignments: 'Instructions & assignments', workshop_walkthrough: 'Workshop & walkthrough' };
+const STYLE_LABELS = { cornell: 'Cornell', outline: 'Outline', mapping: 'Mapping / Mind Map', charting: 'Charting',
+  sentence: 'Sentence', zettelkasten: 'Zettelkasten', boxing: 'Boxing', flow: 'Flow Notes',
+  qec: 'Q/E/C', evergreen: 'Evergreen Notes', para: 'PARA' };
 function showApproval(id, rec, title) {
   const card = $('#approval');
   card.classList.remove('hidden');
@@ -1018,7 +1139,7 @@ async function openJob(id) {
     v.append(el('pre', { className: 'log', textContent: (j.logs || []).join('\n') }));
     return;
   }
-  v.append(regenBox(id, j.title, j.mode, j.timestamps));
+  v.append(regenBox(id, j.title, j.mode, j.style, j.timestamps));
   const media = (j.media || []).find(m => m.local);
   const split = el('div', { className: 'viewer-split' });
   const notesCol = el('div', { className: 'viewer-notes-col' });
@@ -1177,7 +1298,7 @@ function noteChatPanel(id) {
   };
   return panel;
 }
-function regenBox(id, title, mode, timestamps) {
+function regenBox(id, title, mode, style, timestamps) {
   const o = readOptions(), box = el('div', { id: 'regen', className: 'regen hidden' });
   box.innerHTML = `<b>Regenerate with another model or style</b> <span class="hint">(re-uses the transcripts, OCR and figure descriptions: fast)</span>
    <div class="row2"><div><label>AI</label><select id="r_provider"><option value="openrouter">OpenRouter</option><option value="local">Local (Ollama / LM Studio)</option></select></div>
@@ -1185,20 +1306,32 @@ function regenBox(id, title, mode, timestamps) {
    <div class="row2"><div><label>Detail</label><select id="r_detail"><option value="concise">Concise</option><option value="standard">Standard</option><option value="detailed">Detailed</option></select></div>
    <div><label>Formats</label><div class="inline"><label class="chk"><input type="checkbox" id="r_pdf"> PDF</label><label class="chk"><input type="checkbox" id="r_docx"> Word</label></div></div></div>
    <div class="row2"><div><label>Format</label><select id="r_mode">${Object.entries(MODE_LABELS).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>
-   <div><label>Timeline</label><label class="chk"><input type="checkbox" id="r_ts"> Include timestamps</label></div></div>
-  <label class="chk"><input type="checkbox" id="r_quiz"> Add practice questions</label>`;
+   <div><label>Note style</label><input type="hidden" id="r_style"><button type="button" id="r_style_btn" class="style-select-btn" aria-haspopup="listbox"><span id="r_style_text">Outline</span><span aria-hidden="true">▾</span></button><p id="r_style_hint" class="field-hint"></p></div></div>
+   <div class="row2"><div><label>Timeline</label><label class="chk"><input type="checkbox" id="r_ts"> Include timestamps</label></div>
+   <div><label>Practice</label><label class="chk"><input type="checkbox" id="r_quiz"> Add practice questions</label></div></div>`;
   const btn = el('button', { className: 'primary', textContent: 'Regenerate' }); box.append(btn);
   const provider = $('#r_provider', box), model = $('#r_model', box);
   provider.value = o.provider; model.value = $('#o_model').value; $('#r_detail', box).value = o.detail;
   $('#r_pdf', box).checked = o.formats.includes('pdf'); $('#r_docx', box).checked = o.formats.includes('docx');
   $('#r_quiz', box).checked = o.add_quiz;
-  $('#r_mode', box).value = MODE_LABELS[mode] ? mode : 'lecture_notes'; $('#r_ts', box).checked = timestamps !== false;
+  $('#r_mode', box).value = MODE_LABELS[mode] ? mode : 'lecture_notes';
+  const rStyle = $('#r_style', box), rStyleBtn = $('#r_style_btn', box), rStyleTxt = $('#r_style_text', box), rStyleHint = $('#r_style_hint', box);
+  const syncRegenStyle = () => {
+    const val = rStyle.value || 'outline';
+    if (rStyleTxt) rStyleTxt.textContent = val === 'auto' ? 'Auto (AI picks per input)' : (STYLE_LABELS[val] || 'Outline');
+    if (rStyleHint) rStyleHint.textContent = STYLE_DESCRIPTIONS[val] || '';
+  };
+  rStyle.value = STYLE_LABELS[style] ? style : 'outline';
+  syncRegenStyle();
+  rStyleBtn.onclick = () => openStylePopup(rStyle);
+  rStyle.onchange = syncRegenStyle;
+  $('#r_ts', box).checked = timestamps !== false;
   provider.onchange = () => { model.value = provider.value === 'local' ? (status.settings.local_model || 'gemma3:12b') : status.settings.openrouter_model; };
   btn.onclick = async () => {
     if (editorState?.saving || (editorState?.dirty && !confirm('Regenerating will discard unsaved edits. Continue?'))) return;
     const p = provider.value, m = model.value.trim();
     const opt = { provider: p, detail: $('#r_detail', box).value, add_quiz: $('#r_quiz', box).checked,
-      output_mode: $('#r_mode', box).value, timestamps: $('#r_ts', box).checked,
+      output_mode: $('#r_mode', box).value, note_style: $('#r_style', box).value, timestamps: $('#r_ts', box).checked,
       formats: [$('#r_pdf', box).checked && 'pdf', $('#r_docx', box).checked && 'docx'].filter(Boolean) };
     if (m) opt[p === 'local' ? 'local_model' : 'openrouter_model'] = m;
     setBusy(btn, true);

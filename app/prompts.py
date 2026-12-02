@@ -19,6 +19,31 @@ MODES = {
                              "most of the session is a demo, lab or guided exercise where the order of steps matters"),
 }
 
+STYLES = {
+    "cornell": ("Cornell",
+                "lectures, exam courses, or training sessions that benefit from active-recall cues and a summary"),
+    "outline": ("Outline",
+                "structured talks, plans, or linear explanations with a clear main-to-subtopic hierarchy"),
+    "mapping": ("Mapping / Mind Map",
+                "concept-heavy systems, brainstorms, or interconnected topics where relationships matter"),
+    "charting": ("Charting",
+                 "comparisons, ranked lists, recurring attributes, dates, or multi-item evaluations"),
+    "sentence": ("Sentence",
+                 "fast-paced, dense, or unfamiliar material with many distinct sequential points"),
+    "zettelkasten": ("Zettelkasten",
+                     "research, theory, or deep talks suited to atomic cross-linked ideas"),
+    "boxing": ("Boxing",
+               "modular workshops, slide-based talks, or mixed topics that group into self-contained cards"),
+    "flow": ("Flow Notes",
+             "creative discussions, critiques, or conceptual deep-dives where causal flow and intuition matter"),
+    "qec": ("Q/E/C",
+            "argument-driven talks or readings centered on questions, evidence, and conclusions"),
+    "evergreen": ("Evergreen Notes",
+                  "conceptual topics suited to declarative claim titles and reusable principles"),
+    "para": ("PARA",
+             "action-oriented briefings or planning sessions split into Projects, Areas, Resources, and Archive"),
+}
+
 NOTES_SYSTEM = """You turn a recorded class or meeting, together with any slides, into the document the \
 student or attendee wants afterwards.
 
@@ -38,7 +63,9 @@ the slides or only from the speech and that matters, say so briefly, e.g. "(slid
 
 {timeline}
 
-{mode}"""
+{mode}
+
+{style}"""
 
 TIMELINE_TS = """Start the document with "## What happened": one entry per activity in the recording, in \
 chronological order, each starting with its time as [mm:ss] ([h:mm:ss] past an hour) taken from the transcript \
@@ -72,6 +99,52 @@ commands, settings, file names and values quoted exactly, and the pitfalls or er
 next to the step that caused them. Include a "Sources" list naming every recording and deck.""",
 }
 
+STYLE_RULES = {
+    "cornell": """Note-taking style: CORNELL METHOD.
+Structure the main body using Cornell's 3-zone layout (PDF/Word safe):
+- Use 2-column Markdown tables (`| Cue / Recall Prompt | Notes |`) grouped by topic, with concise active-recall questions or keywords in the left column and detailed notes/examples in the right column.
+- End each major section (or the document) with a `> **Summary (3–5 sentences):** ...` callout restating the core ideas in plain words for review.""",
+    "outline": """Note-taking style: OUTLINE METHOD.
+Structure the main body as a clean hierarchical outline:
+- Top-level main ideas as numbered headings/bullets (`I.`, `II.` or `1.`, `2.`), supporting points indented underneath (`A.`, `B.` or nested bullets), and specific evidence/examples indented below those.""",
+    "mapping": """Note-taking style: MAPPING / MIND MAP.
+Structure the main body visually around central concepts and relationships:
+- Start with a clear central-concept branch tree inside a fenced text block using `├──` and `└──` connectors showing primary branches, sub-branches, and examples.
+- Follow with brief relationship notes highlighting cross-links (`Concept A <-> Concept B`: how they connect) and key takeaways.""",
+    "charting": """Note-taking style: CHARTING METHOD.
+Structure the main body primarily as clean Markdown comparison tables:
+- Choose consistent, informative column headers (e.g., `Item / Concept | Category | Key Mechanism / Details | Example / Evidence | Tradeoff / Action`).
+- Put each distinct item, event, or option on its own row with concise, scannable cell values.""",
+    "sentence": """Note-taking style: SENTENCE METHOD.
+Capture every distinct thought, fact, or topic on its own numbered line (`1.`, `2.`, `3.`, ...) in order:
+- Keep each line self-contained and concise.
+- Prefix open questions with `[?]` and follow-ups/next steps with `[->]` where relevant.""",
+    "zettelkasten": """Note-taking style: ZETTELKASTEN METHOD.
+Organize the main body as atomic, self-contained idea notes:
+- Give each atomic note a short ID + title (e.g., `### [Z1] Claim or Concept`), state one clear idea in your own words, cite the source/timestamp, and list `**Links:** [[Z2]], [[Z3]]` to related notes.
+- Include a brief **Cluster Index** at the top or end mapping how the atomic notes connect.""",
+    "boxing": """Note-taking style: BOXING METHOD.
+Group related ideas into self-contained visual topic cards/boxes using H3 headings + Markdown blockquotes:
+- For each topic box, include `> **Key point:**`, `> **Evidence / Example:**`, `> **Open question:**` (if any), and `> **Takeaway / Action:**`.""",
+    "flow": """Note-taking style: FLOW NOTES.
+Prioritize active conceptual understanding and causal flow over rigid hierarchy:
+- Use `->` arrows to trace cause-and-effect or how one idea leads to the next, include brief `[Connection]` or `[Intuition]` callouts, analogies from the source, and `[?]` questions raised.""",
+    "qec": """Note-taking style: Q/E/C (QUESTION, EVIDENCE, CONCLUSION).
+Reframe each topic or segment into explicit argument blocks:
+- `**Question:**` the core question being answered
+- `**Evidence:**` bulleted facts, data, or examples from the sources
+- `**Conclusion:**` the synthesized takeaway""",
+    "evergreen": """Note-taking style: EVERGREEN NOTES.
+Write atomic, concept-oriented notes whose titles are declarative claims (e.g., `### Small composable skills outperform monolithic prompts`):
+- Express each claim clearly in your own words with supporting evidence from the source, and link related claims with `[[Related Claim]]`.""",
+    "para": """Note-taking style: PARA METHOD.
+Organize the extracted content into PARA's 4 actionability buckets (omit any bucket that has no relevant material, or note `None`):
+- `## Projects` (active tasks, deadlines, deliverables)
+- `## Areas` (ongoing responsibilities, standards, recurring practices)
+- `## Resources` (reference concepts, tools, facts, examples)
+- `## Archive` (background context or inactive items)""",
+}
+
 DETAIL = {
     "concise": "Detail level: CONCISE. Key points, definitions and one example per idea only.",
     "standard": ("Detail level: STANDARD. Cover every concept with its definition, the main explanation, and the "
@@ -102,40 +175,52 @@ Images (ID = file name without extension):
 {listing}"""
 
 RECOMMEND_SYSTEM = """You classify a recorded class or meeting for a student's note-taking app. Choose the ONE \
-output format that fits its main purpose. Reply with exactly these two lines and nothing else:
+output format and ONE note-taking style that fit it best. Reply with exactly these three lines and nothing else:
 
-MODE: <key>
+MODE: <mode_key>
+STYLE: <style_key>
 REASON: <one sentence of at most 25 words saying what the recording actually contains>
 
-Keys:
+Mode keys:
 """ + "\n".join(f"- {k}: {when}" for k, (_, when) in MODES.items()) + """
 
-If a recording mixes several things (admin, teaching, instructions, exercises), pick the format that matches \
+Style keys:
+""" + "\n".join(f"- {k}: {when}" for k, (_, when) in STYLES.items()) + """
+
+If a recording mixes several things (admin, teaching, instructions, exercises), pick the format and style that match \
 what took the most time and carried the most content. Judge from the evidence given, not from the title."""
 
 RECOMMEND_PROMPT = """Below is an excerpt of a recording, mostly English and sometimes mixed with Malay. \
-Pick the output format.
+Pick the output format and note-taking style.
 
 {context}"""
 
 
-def system_prompt(mode: str, timestamps: bool, language: str = "English") -> str:
+def system_prompt(mode: str, timestamps: bool, language: str = "English", style: str = "outline") -> str:
     mode = mode if mode in MODE_RULES else "lecture_notes"
-    sys_prompt = NOTES_SYSTEM.format(timeline=TIMELINE_TS if timestamps else TIMELINE, mode=MODE_RULES[mode])
+    style = style if style in STYLE_RULES else "outline"
+    sys_prompt = NOTES_SYSTEM.format(
+        timeline=TIMELINE_TS if timestamps else TIMELINE,
+        mode=MODE_RULES[mode],
+        style=STYLE_RULES[style],
+    )
     if (language or "English").lower() != "english":
         sys_prompt += f"\n- Write the document in {language}."
     return sys_prompt
 
 
 def parse_recommendation(text: str) -> dict:
-    """{'mode', 'reason'} from the model's MODE:/REASON: reply, with a safe fallback."""
+    """{'mode', 'style', 'reason'} from the model's MODE:/STYLE:/REASON: reply, with safe fallbacks."""
     m = re.search(r"MODE\s*:\s*\**\s*([A-Za-z_]+)", text, re.I)
     mode = m.group(1).lower() if m and m.group(1).lower() in MODES else ""
     if not mode:                                  # some models answer with the label only
         words = re.findall(r"[a-z]+", text.lower())
         mode = next((k for k in MODES if any(w.startswith(k.split("_")[1][:4]) for w in words)), "")
+    s = re.search(r"STYLE\s*:\s*\**\s*([A-Za-z_]+)", text, re.I)
+    style = s.group(1).lower() if s and s.group(1).lower() in STYLES else ""
     r = re.search(r"REASON\s*:\s*\**\s*(.+)", text, re.I)
     return {"mode": mode or "lecture_notes",
+            "style": style or "outline",
             "reason": (r.group(1).strip().strip("*\"' ").strip() if r else "")[:300]}
 
 
@@ -178,9 +263,10 @@ def format_deck(k: int, deck: dict) -> str:
 
 
 def build_notes_prompt(title: str, parts: list[str], figures: list[dict], settings: dict,
-                       partial_of: str | None = None, mode: str = "lecture_notes") -> tuple[str, str]:
+                       partial_of: str | None = None, mode: str = "lecture_notes",
+                       style: str = "outline") -> tuple[str, str]:
     timestamps = bool(settings.get("timestamps", True))
-    sys_prompt = system_prompt(mode, timestamps, settings.get("language", "English"))
+    sys_prompt = system_prompt(mode, timestamps, settings.get("language", "English"), style=style)
     user = [f"Title: {title}", DETAIL[settings["detail"]]]
     if partial_of:
         user.append(f"This is PART of a longer recording ({partial_of}). Write this part only, in the same format "

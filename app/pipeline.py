@@ -223,7 +223,7 @@ def _clean_md(md: str) -> str:
     return (m.group(1) if m else md).strip()
 
 
-def _write_notes(ctx: dict, jd: Path, st: dict, ctl, mode: str, timestamps: bool) -> str:
+def _write_notes(ctx: dict, jd: Path, st: dict, ctl, mode: str, timestamps: bool, style: str = "outline") -> str:
     title = ctx["title"]
     st = {**st, "timestamps": timestamps}
     src_lines = []
@@ -241,7 +241,7 @@ def _write_notes(ctx: dict, jd: Path, st: dict, ctl, mode: str, timestamps: bool
     ctl.log(f"Writing notes ({total // 1000}k characters of source material)…")
 
     if total <= CHUNK_CHARS:
-        sys_p, user_p = prompts.build_notes_prompt(title, parts, figures, st, mode=mode)
+        sys_p, user_p = prompts.build_notes_prompt(title, parts, figures, st, mode=mode, style=style)
         return _clean_md(llm.complete(st, sys_p, user_p, None, jd, "text"))
 
     pieces = []
@@ -253,14 +253,14 @@ def _write_notes(ctx: dict, jd: Path, st: dict, ctl, mode: str, timestamps: bool
         ctl.check()
         ctl.log(f"  part {i}/{len(pieces)}")
         sys_p, user_p = prompts.build_notes_prompt(title, [piece], figures, st, partial_of=f"part {i} of {len(pieces)}",
-                                                   mode=mode)
+                                                   mode=mode, style=style)
         partials.append(_clean_md(llm.complete(st, sys_p, user_p, None, jd, "text")))
     ctl.log("Merging parts…")
     merge = prompts.MERGE_PROMPT.format(
         detail=prompts.DETAIL[st["detail"]], quiz=prompts.QUIZ if st.get("add_quiz") else "",
         sources="\n".join(src_lines), title=title,
         partials="\n\n-----\n\n".join(f"PART {i}\n{p}" for i, p in enumerate(partials, 1)))
-    return _clean_md(llm.complete(st, prompts.system_prompt(mode, timestamps, st.get("language", "English")),
+    return _clean_md(llm.complete(st, prompts.system_prompt(mode, timestamps, st.get("language", "English"), style=style),
                                   merge, None, jd, "text"))
 
 
@@ -315,9 +315,11 @@ def _recommend(ctx: dict, jd: Path, st: dict, ctl) -> dict:
     try:
         rec = prompts.parse_recommendation(llm.complete(st, prompts.RECOMMEND_SYSTEM, prompt, None, jd, "text"))
     except Exception as e:                          # noqa: BLE001
-        ctl.log(f"  could not analyse the format ({str(e)[:140]}); suggesting Lecture notes")
-        rec = {"mode": "lecture_notes", "reason": ""}
-    ctl.log(f"Suggested format: {prompts.MODES[rec['mode']][0]}" + (f" — {rec['reason']}" if rec["reason"] else ""))
+        ctl.log(f"  could not analyse the format ({str(e)[:140]}); suggesting Lecture notes / Outline")
+        rec = {"mode": "lecture_notes", "style": "outline", "reason": ""}
+    style_lbl = prompts.STYLES.get(rec.get("style", "outline"), ("Outline",))[0]
+    ctl.log(f"Suggested format: {prompts.MODES[rec['mode']][0]} (style: {style_lbl})"
+            + (f" — {rec['reason']}" if rec["reason"] else ""))
     return rec
 
 
@@ -327,14 +329,16 @@ def _media_info(ctx: dict) -> list[dict]:
             for k, s in enumerate(ctx.get("sources", []))]
 
 
-def _resolve_output(ctx: dict, st: dict) -> tuple[str, bool]:
-    """Format chosen now (approval / regenerate) wins; otherwise the one saved with this job."""
+def _resolve_output(ctx: dict, st: dict) -> tuple[str, str, bool]:
+    """Format and style chosen now (auto / regenerate) win; otherwise the ones saved with this job."""
     saved = ctx.get("output") or {}
     mode = st.get("output_mode")
     mode = mode if mode in prompts.MODES else saved.get("mode", "lecture_notes")
+    style = st.get("note_style")
+    style = style if style in prompts.STYLES else saved.get("style", "outline")
     timestamps = st.get("timestamps")
     timestamps = timestamps if isinstance(timestamps, bool) else saved.get("timestamps", True)
-    return mode, timestamps
+    return mode, style, timestamps
 
 
 # ---------------------------------------------------------------- entry points
@@ -380,6 +384,14 @@ def run_job(jd: Path, req: dict, st: dict, ctl) -> dict:
                 + (f" ({rec['reason']})" if rec["reason"] else "") + ".")
     else:
         ctl.log(f"Format chosen: {prompts.MODES[mode][0]}")
+
+    style = st.get("note_style")
+    if style not in prompts.STYLES:
+        picked_style = rec.get("style", "outline")
+        ctl.log(f"Style chosen: {prompts.STYLES.get(picked_style, ('Outline',))[0]}")
+        st = {**st, "note_style": picked_style}
+    else:
+        ctl.log(f"Style chosen: {prompts.STYLES[style][0]}")
     return _notes_and_export(jd, ctx, st, ctl)
 
 
@@ -398,14 +410,14 @@ def regenerate(jd: Path, st: dict, ctl, title: str | None = None) -> dict:
 
 
 def _notes_and_export(jd: Path, ctx: dict, st: dict, ctl) -> dict:
-    mode, timestamps = _resolve_output(ctx, st)
-    ctx["output"] = {"mode": mode, "timestamps": timestamps}
+    mode, style, timestamps = _resolve_output(ctx, st)
+    ctx["output"] = {"mode": mode, "style": style, "timestamps": timestamps}
     (jd / "context.json").write_text(json.dumps(ctx, ensure_ascii=False, indent=1), encoding="utf-8")
     ctl.stage(f"Writing {prompts.MODES[mode][0].lower()}", 78)
-    md = _write_notes(ctx, jd, st, ctl, mode, timestamps)
+    md = _write_notes(ctx, jd, st, ctl, mode, timestamps, style=style)
     md = _resolve_figures(md, jd)
     ctl.stage("Exporting", 94)
     outs = _export(md, jd, st, ctx["title"], ctl)
     ctl.stage("Done", 100)
-    return {"title": ctx["title"], "outputs": outs, "mode": mode, "timestamps": timestamps,
+    return {"title": ctx["title"], "outputs": outs, "mode": mode, "style": style, "timestamps": timestamps,
             "recommendation": ctx.get("recommendation", {}), "media": _media_info(ctx)}

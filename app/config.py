@@ -61,7 +61,8 @@ DEFAULTS = {
     "vision_backend": "cloud",           # cloud (same provider) | off
     "transcript_mode": "auto",           # auto | parakeet | captions
     "asr_model": "parakeet-v3",          # key of ASR_MODELS
-    "output_mode": "auto",               # auto (AI suggests, you approve) | any key of prompts.MODES
+    "output_mode": "auto",               # auto (AI suggests) | any key of prompts.MODES
+    "note_style": "auto",                # auto (AI picks) | any key of prompts.STYLES
     "timestamps": True,                  # time prefixes in the "What happened" timeline
     "detail": "standard",                # concise | standard | detailed
     "formats": ["md", "pdf"],            # md | pdf | docx

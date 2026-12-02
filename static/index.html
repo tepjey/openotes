@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>openotes</title>
 <link rel="icon" type="image/png" href="/static/feather-logo.png?v=3">
-<link rel="stylesheet" href="/static/style.css?v=41">
+<script>try{if(localStorage.getItem('openotes.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}</script>
+<link rel="stylesheet" href="/static/style.css?v=44">
 </head>
 <body>
 <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
@@ -53,6 +54,13 @@
     </div>
   </div>
   <div class="sidebar-foot">
+    <label class="theme-toggle-row" for="theme-toggle">
+      <span class="theme-toggle-label">Dark mode</span>
+      <span class="switch-chip-mini">
+        <input type="checkbox" id="theme-toggle" aria-label="Toggle dark mode">
+        <span class="switch-track" aria-hidden="true"></span>
+      </span>
+    </label>
     <button id="system-pill" class="sys-pill" type="button" title="Open Settings &amp; System check">
       <span class="sys-dot" aria-hidden="true"></span>
       <span id="system-pill-text">Checking system…</span>
@@ -118,6 +126,15 @@
             <option value="workshop_walkthrough">Workshop &amp; walkthrough</option>
           </select>
         </div>
+        <label class="switch-chip" title="Let AI pick the best note-taking style or choose manually">
+          <input type="checkbox" id="auto-style-toggle" checked>
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>Auto style</span>
+        </label>
+        <button id="style-pill" class="tool-chip hidden" type="button" title="Choose note-taking style">
+          <span id="style-pill-text">Outline</span>
+          <span aria-hidden="true">▾</span>
+        </button>
         <button id="options-trigger" class="tool-chip" type="button">
           <svg class="icon" aria-hidden="true"><use href="#icon-sliders"/></svg>
           <span>Options</span>
@@ -314,6 +331,13 @@
           <div class="mp-wrap"><input id="o_language" value="English" readonly autocomplete="off"><button type="button" class="mp-trigger" data-lp-for="o_language" aria-label="Browse languages" title="Browse languages">▾</button></div></div>
       </div>
       <input type="hidden" id="o_mode" value="auto">
+      <input type="hidden" id="o_style" value="auto">
+      <label for="o_style_btn">Note style</label>
+      <button id="o_style_btn" class="style-select-btn" type="button" aria-haspopup="listbox">
+        <span id="o_style_text">Auto (AI picks per input)</span>
+        <span aria-hidden="true">▾</span>
+      </button>
+      <p id="o_style_hint" class="field-hint"></p>
       <label class="chk"><input type="checkbox" id="o_quiz"> Add 10 practice questions with answers</label>
       <fieldset class="exports">
         <legend>File types</legend>
@@ -462,6 +486,6 @@
   </div>
 </div>
 </div>
-<script src="/static/app.js?v=37"></script>
+<script src="/static/app.js?v=39"></script>
 </body>
 </html>
