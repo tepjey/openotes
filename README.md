@@ -32,6 +32,12 @@
 
 ---
 
+## Homepage
+
+<img src="docs/homepage.png" alt="openotes homepage" width="100%" />
+
+---
+
 ## Key Features
 
 <table>
