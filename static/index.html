@@ -6,7 +6,7 @@
 <title>openotes</title>
 <link rel="icon" type="image/png" href="/static/feather-logo.png?v=3">
 <script>try{if(localStorage.getItem('openotes.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}</script>
-<link rel="stylesheet" href="/static/style.css?v=44">
+<link rel="stylesheet" href="/static/style.css?v=47">
 </head>
 <body>
 <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
@@ -149,28 +149,37 @@
     </div>
   </section>
 
-  <div class="preset-cards" role="group" aria-label="Quick presets">
-    <button type="button" class="preset-card" data-preset="study" aria-pressed="false">
-      <span class="preset-icon" aria-hidden="true"><svg class="icon"><use href="#icon-book"/></svg></span>
-      <strong>Exam study</strong>
-      <span>Detailed lecture notes + 10 practice questions with answers.</span>
-    </button>
-    <button type="button" class="preset-card" data-preset="recap" aria-pressed="false">
-      <span class="preset-icon" aria-hidden="true"><svg class="icon"><use href="#icon-zap"/></svg></span>
-      <strong>Quick recap</strong>
-      <span>Concise summary with key points and core definitions.</span>
-    </button>
-    <button type="button" class="preset-card" data-preset="meeting" aria-pressed="false">
-      <span class="preset-icon" aria-hidden="true"><svg class="icon"><use href="#icon-users"/></svg></span>
-      <strong>Meeting minutes</strong>
-      <span>Standard notes focused on decisions and action items.</span>
-    </button>
-    <button type="button" class="preset-card" data-preset="workshop" aria-pressed="false">
-      <span class="preset-icon" aria-hidden="true"><svg class="icon"><use href="#icon-layers"/></svg></span>
-      <strong>Workshop</strong>
-      <span>Detailed step-by-step walkthrough and examples.</span>
-    </button>
-  </div>
+  <details id="style-visualizer" class="card style-viz-wrap" aria-label="Format and note style preview">
+    <summary class="viz-summary">
+      <div class="viz-summary-left">
+        <strong>Preview how your notes will look</strong>
+        <span class="hint">Click to explore formats &amp; note-taking styles</span>
+      </div>
+      <div class="viz-summary-right">
+        <span id="viz-active-badge" class="viz-badge">Auto format · Auto style</span>
+        <span class="viz-chev" aria-hidden="true">▾</span>
+      </div>
+    </summary>
+    <div class="style-viz">
+      <div class="viz-controls">
+        <div class="viz-group">
+          <span class="viz-label">Format</span>
+          <div id="viz-format-pills" class="viz-pills" role="group" aria-label="Preview format"></div>
+        </div>
+        <div class="viz-group">
+          <span class="viz-label">Note style</span>
+          <div id="viz-style-pills" class="viz-pills" role="group" aria-label="Preview note style"></div>
+        </div>
+      </div>
+      <div class="viz-preview" aria-live="polite">
+        <div class="viz-doc-head">
+          <strong id="viz-doc-title" class="viz-doc-title">Auto format · Auto style</strong>
+          <span id="viz-doc-meta" class="viz-doc-meta"></span>
+        </div>
+        <div id="viz-doc-body" class="viz-doc-body"></div>
+      </div>
+    </div>
+  </details>
 
   <div id="activejob" class="card hidden">
     <div class="jobhead">
@@ -486,6 +495,6 @@
   </div>
 </div>
 </div>
-<script src="/static/app.js?v=39"></script>
+<script src="/static/app.js?v=41"></script>
 </body>
 </html>

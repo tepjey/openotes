@@ -658,6 +658,48 @@ button[aria-busy=true]:not(#start)::after{position:absolute;top:-5px;right:-5px;
 .switch-chip-mini input:checked + .switch-track{background:var(--accent-hi)}
 .switch-chip-mini input:checked + .switch-track::after{transform:translateX(12px)}
 
+/* Smooth cross-fade for page gradient + UI surfaces during theme toggle */
+body{position:relative}
+body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity 320ms cubic-bezier(.22,1,.36,1);background:
+  radial-gradient(700px 520px at 92% 4%,rgba(86,99,230,.18) 0%,transparent 75%),
+  radial-gradient(760px 640px at 0% 100%,rgba(63,75,196,.22) 0%,transparent 78%),
+  radial-gradient(900px 700px at 45% 35%,rgba(22,27,46,.95) 0%,rgba(13,16,27,.85) 60%,transparent 85%),
+  linear-gradient(160deg,#0B0E18 0%,#12162A 50%,#0D101B 100%)}
+[data-theme="dark"] body::before{opacity:1}
+html.theme-anim body,
+html.theme-anim .sidebar,
+html.theme-anim .card,
+html.theme-anim .prompt-box,
+html.theme-anim .drop-box,
+html.theme-anim .opt-pop,
+html.theme-anim .mp-pop,
+html.theme-anim .tour-card,
+html.theme-anim .viz-preview,
+html.theme-anim .viz-pill,
+html.theme-anim .viz-card,
+html.theme-anim .viz-table th,
+html.theme-anim .viz-table td,
+html.theme-anim .viz-tree,
+html.theme-anim .viz-callout,
+html.theme-anim .viz-timeline,
+html.theme-anim .recent-item,
+html.theme-anim .or-callout,
+html.theme-anim .setup-panel,
+html.theme-anim .setup-step,
+html.theme-anim .dl-row,
+html.theme-anim .viewer-chat-col,
+html.theme-anim .theme-toggle-row,
+html.theme-anim input,
+html.theme-anim textarea,
+html.theme-anim select,
+html.theme-anim button,
+html.theme-anim .chip,
+html.theme-anim .sys-pill,
+html.theme-anim .date-pill,
+html.theme-anim .model-pill,
+html.theme-anim .tool-chip,
+html.theme-anim .switch-chip{transition:background-color 280ms cubic-bezier(.22,1,.36,1),color 240ms ease,border-color 280ms ease,box-shadow 280ms ease!important}
+
 [data-theme="dark"]{
   color-scheme:dark;
   --bg:#0D101B;
@@ -713,6 +755,49 @@ button[aria-busy=true]:not(#start)::after{position:absolute;top:-5px;right:-5px;
 [data-theme="dark"] .switch-chip input:checked + .switch-track{background:var(--accent-hi)}
 [data-theme="dark"] .dl-progress{background:#232944}
 [data-theme="dark"] .dl-bar,[data-theme="dark"] #aj_bar{background:linear-gradient(90deg,#4F5BD5,#7F8CF5,#A6B1FF)}
+
+/* Format & Note Style Visualizer */
+.style-viz-wrap{margin:16px 0 0;padding:0;overflow:hidden}
+.viz-summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;cursor:pointer;user-select:none}
+.viz-summary::-webkit-details-marker{display:none}
+.viz-summary-left{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
+.viz-summary-left strong{font-size:14px;color:var(--ink)}
+.viz-summary-right{display:flex;align-items:center;gap:10px;flex:none}
+.viz-chev{color:var(--muted);transition:transform .2s var(--motion-out)}
+.style-viz-wrap[open] .viz-chev{transform:rotate(180deg)}
+.style-viz-wrap[open] .viz-summary{border-bottom:1px solid var(--line)}
+.style-viz{padding:16px 18px 18px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:18px;align-items:start}
+.viz-controls{display:grid;gap:12px}
+.viz-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.viz-head h2{margin:0;font-size:15px}
+.viz-badge{padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent-hi);font-size:11.5px;font-weight:700}
+.viz-group{display:grid;gap:6px}
+.viz-label{font-size:11.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.viz-pills{display:flex;flex-wrap:wrap;gap:6px}
+.viz-pill{padding:5px 10px;border-radius:999px;border:1px solid var(--glass-border-strong);background:var(--glass-inset);color:var(--ink);font-size:12px;font-weight:600;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s}
+.viz-pill:hover{background:var(--surface-hover);border-color:#BFC5E8}
+.viz-pill[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent-hi);color:var(--accent-hi)}
+.viz-preview{padding:14px 16px;border-radius:14px;border:1px solid var(--glass-border-strong);background:#FFFFFF;display:grid;gap:10px;min-height:210px}
+.viz-doc-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.viz-doc-title{font-size:13.5px;color:var(--ink)}
+.viz-doc-meta{font-size:11.5px;color:var(--muted)}
+.viz-doc-body{display:grid;gap:8px;font-size:12.5px;line-height:1.45;color:var(--ink)}
+.viz-timeline{padding:6px 9px;border-radius:8px;background:var(--glass-inset);font-size:11.5px;color:var(--muted)}
+.viz-table{width:100%;border-collapse:collapse;font-size:11.5px}
+.viz-table th,.viz-table td{border:1px solid var(--line);padding:5px 7px;text-align:left;vertical-align:top}
+.viz-table th{background:var(--glass-inset);font-weight:700}
+.viz-callout{padding:7px 10px;border-left:3px solid var(--accent-hi);border-radius:0 8px 8px 0;background:var(--accent-soft);font-size:12px}
+.viz-tree{margin:0;padding:8px 10px;border-radius:8px;background:var(--glass-inset);font:11.5px/1.45 Consolas,monospace;white-space:pre-wrap;color:var(--ink)}
+.viz-grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.viz-card{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--glass-inset);font-size:11.5px}
+.viz-card strong{display:block;margin-bottom:3px;color:var(--ink)}
+.viz-list{margin:0;padding-left:18px;display:grid;gap:4px}
+@media (max-width:860px){.style-viz{grid-template-columns:1fr}}
+[data-theme="dark"] .viz-preview{background:var(--glass-inset);border-color:var(--glass-border-strong)}
+[data-theme="dark"] .viz-pill{background:var(--glass-inset);border-color:var(--glass-border-strong);color:var(--ink)}
+[data-theme="dark"] .viz-pill:hover{background:var(--surface-hover);border-color:var(--accent)}
+[data-theme="dark"] .viz-pill[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent-hi);color:#C7D0FF}
+[data-theme="dark"] .viz-timeline,[data-theme="dark"] .viz-table th,[data-theme="dark"] .viz-tree,[data-theme="dark"] .viz-card{background:rgba(13,16,27,.65)}
 
 @media (prefers-reduced-motion:reduce){
   :root[data-motion]{--press-scale:1}

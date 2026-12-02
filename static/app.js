@@ -26,7 +26,13 @@ let status = null, files = [], activeJob = null, pollTimer = null, logPos = 0, v
 /* ---------------- motion & theme ---------------- */
 document.documentElement.dataset.motion = 'expressive';
 try { localStorage.removeItem('openotes.style'); } catch {}
-function applyTheme(dark) {
+let themeAnimTimer = null;
+function applyTheme(dark, animate = false) {
+  if (animate) {
+    clearTimeout(themeAnimTimer);
+    document.documentElement.classList.add('theme-anim');
+    themeAnimTimer = setTimeout(() => document.documentElement.classList.remove('theme-anim'), 360);
+  }
   if (dark) document.documentElement.dataset.theme = 'dark';
   else delete document.documentElement.dataset.theme;
   const t = $('#theme-toggle');
@@ -36,8 +42,8 @@ function applyTheme(dark) {
 (() => {
   let dark = false;
   try { dark = localStorage.getItem('openotes.theme') === 'dark'; } catch {}
-  applyTheme(dark);
-  $('#theme-toggle')?.addEventListener('change', e => applyTheme(e.target.checked));
+  applyTheme(dark, false);
+  $('#theme-toggle')?.addEventListener('change', e => applyTheme(e.target.checked, true));
 })();
 
 /* ---------------- tabs ---------------- */
@@ -294,33 +300,88 @@ function updateLaunchSummary() {
   const fmts = [...$$('.o_fmt').filter(c => c.checked && c.value !== 'md').map(c => c.value.toUpperCase()), 'MD'];
   elSum.textContent = `${prov} · ${stt} · ${detail} · ${mode} · ${style} · ${fmts.join(' + ')}`;
 }
-const PRESETS = {
-  study: { detail: 'detailed', mode: 'lecture_notes', quiz: true },
-  recap: { detail: 'concise', mode: 'lecture_summary', quiz: false },
-  meeting: { detail: 'standard', mode: 'meeting_minutes', quiz: false },
-  workshop: { detail: 'detailed', mode: 'workshop_walkthrough', quiz: false },
+const VIZ_FORMATS = [
+  { id: 'auto', label: 'Auto', sample: '[00:12] AI inspects recording & picks best format automatically' },
+  { id: 'lecture_notes', label: 'Lecture notes', sample: '[00:12] Concept explanation, definitions & worked examples' },
+  { id: 'lecture_summary', label: 'Lecture summary', sample: '[00:12] Core takeaways, key terms & main thesis' },
+  { id: 'meeting_minutes', label: 'Meeting minutes', sample: '[00:12] Attendees, decisions made & owner/due-date actions' },
+  { id: 'instructions_assignments', label: 'Instructions', sample: '[00:12] Exact deliverables, rubric rules & submission deadline' },
+  { id: 'workshop_walkthrough', label: 'Workshop', sample: '[00:12] Step-by-step commands, settings & pitfalls' },
+];
+const VIZ_STYLE_MOCKUPS = {
+  auto: `<div class="viz-callout"><strong>Auto Style:</strong> AI matches the layout to your input (e.g. <em>Charting</em> for comparisons, <em>Cornell</em> for lectures, <em>Outline</em> for structured talks).</div>
+         <table class="viz-table"><tr><th>Input Type</th><th>AI Picks</th></tr><tr><td>University lecture</td><td>Cornell / Outline</td></tr><tr><td>Ranked list / comparison</td><td>Charting</td></tr><tr><td>Workshop / demo</td><td>Boxing / Outline</td></tr></table>`,
+  cornell: `<table class="viz-table"><tr><th style="width:34%">Cue / Recall Prompt</th><th>Notes</th></tr><tr><td><b>How does attention scale?</b></td><td>Computes weighted relevance across all tokens; quadratic cost in sequence length.</td></tr><tr><td><b>Key tradeoff?</b></td><td>Parallel training speed vs. memory footprint on long contexts.</td></tr></table>
+            <div class="viz-callout"><strong>Summary (3–5 sentences):</strong> Self-attention links any two tokens directly, enabling parallelization at the cost of O(n²) memory.</div>`,
+  outline: `<ol class="viz-list" style="list-style:upper-roman"><li><b>Core Architecture</b><ol class="viz-list" style="list-style:upper-alpha"><li>Encoder–Decoder stack<ol class="viz-list"><li>Multi-head attention layer</li><li>Position-wise feed-forward block</li></ol></li></ol></li></ol>`,
+  mapping: `<pre class="viz-tree">Central Concept: Neural Scaling
+├── Data Quality ──► Deduplication &amp; filtering
+├── Model Size   ──► Compute-optimal Chinchilla ratio
+└── Cross-link: Better data &lt;-&gt; smaller model needed</pre>`,
+  charting: `<table class="viz-table"><tr><th>Method</th><th>Best For</th><th>Recall</th></tr><tr><td>Cornell</td><td>Exam courses</td><td>High</td></tr><tr><td>Charting</td><td>Comparisons &amp; lists</td><td>High</td></tr><tr><td>Q/E/C</td><td>Arguments</td><td>High</td></tr></table>`,
+  sentence: `<ol class="viz-list"><li>Every new fact or concept is captured on its own numbered line.</li><li><b>[?]</b> How does this compare to the baseline benchmark?</li><li><b>[-&gt;]</b> Follow up with Lecture 9 slides for worked examples.</li></ol>`,
+  zettelkasten: `<div class="viz-grid2"><div class="viz-card"><strong>[Z1] Atomic Idea</strong>One self-contained claim in your own words.<br><em>Links: [[Z2]]</em></div><div class="viz-card"><strong>[Z2] Supporting Evidence</strong>Source-cited example [04:15] connecting back.<br><em>Links: [[Z1]]</em></div></div>`,
+  boxing: `<div class="viz-grid2"><div class="viz-card"><strong>Box 1 · Core Concept</strong><b>Key point:</b> Main idea<br><b>Evidence:</b> Example [02:10]<br><b>Action:</b> Review formula</div><div class="viz-card"><strong>Box 2 · Pitfalls</strong><b>Key point:</b> Common mistake<br><b>Question:</b> Edge case?<br><b>Action:</b> Test locally</div></div>`,
+  flow: `<div class="viz-callout"><b>Trigger</b> -&gt; Mechanism -&gt; Outcome<br><em>[Intuition]:</em> Think of it like caching hot paths.<br><em>[?]:</em> What happens when cache misses?</div>`,
+  qec: `<div class="viz-card"><strong>Question:</strong> Why did the architecture replace RNNs?<br><strong>Evidence:</strong> Sequential steps block GPU parallelism [03:20].<br><strong>Conclusion:</strong> Attention removes recurrence for parallel training.</div>`,
+  evergreen: `<div class="viz-card"><strong>Claim: Retrieval practice beats passive re-reading</strong>Written as a reusable principle in your own words, citing [05:40] and linked to <em>[[Active Recall Cues]]</em>.</div>`,
+  para: `<div class="viz-grid2"><div class="viz-card"><strong>Projects</strong>Submit lab by Friday</div><div class="viz-card"><strong>Areas</strong>Weekly code review standard</div><div class="viz-card"><strong>Resources</strong>Reference benchmarks</div><div class="viz-card"><strong>Archive</strong>Completed Q1 notes</div></div>`,
 };
-function syncPresetButtons() {
-  const d = $('#o_detail').value, m = $('#o_mode').value, q = $('#o_quiz').checked;
-  $$('[data-preset]').forEach(btn => {
-    const p = PRESETS[btn.dataset.preset];
-    const match = p && p.detail === d && p.mode === m && p.quiz === q;
-    btn.setAttribute('aria-pressed', String(Boolean(match)));
-  });
+function renderStyleVisualizer() {
+  const fWrap = $('#viz-format-pills'), sWrap = $('#viz-style-pills');
+  if (fWrap && !fWrap.children.length) {
+    VIZ_FORMATS.forEach(f => {
+      const b = el('button', {
+        type: 'button', className: 'viz-pill', textContent: f.label,
+        onclick: () => {
+          $('#o_mode').value = f.id;
+          syncAutoFormatFromMode();
+          syncPresetButtons();
+          updateLaunchSummary();
+        },
+      });
+      b.dataset.vizMode = f.id;
+      b.setAttribute('aria-pressed', 'false');
+      fWrap.append(b);
+    });
+  }
+  if (sWrap && !sWrap.children.length) {
+    STYLE_ITEMS.forEach(s => {
+      const b = el('button', {
+        type: 'button', className: 'viz-pill',
+        textContent: s.id === 'auto' ? 'Auto' : s.name,
+        onclick: () => {
+          $('#o_style').value = s.id;
+          syncAutoStyleFromStyle();
+          syncPresetButtons();
+          updateLaunchSummary();
+          persistNoteStyle(s.id);
+        },
+      });
+      b.dataset.vizStyle = s.id;
+      b.setAttribute('aria-pressed', 'false');
+      sWrap.append(b);
+    });
+  }
 }
-$$('[data-preset]').forEach(btn => {
-  btn.onclick = () => {
-    const p = PRESETS[btn.dataset.preset];
-    if (!p) return;
-    $('#o_detail').value = p.detail;
-    $('#o_mode').value = p.mode;
-    $('#o_quiz').checked = p.quiz;
-    syncDetailHint();
-    syncAutoFormatFromMode();
-    syncPresetButtons();
-    updateLaunchSummary();
-  };
-});
+function syncPresetButtons() {
+  renderStyleVisualizer();
+  const modeVal = $('#o_mode')?.value || 'auto';
+  const styleVal = $('#o_style')?.value || 'auto';
+  $$('[data-viz-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vizMode === modeVal)));
+  $$('[data-viz-style]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vizStyle === styleVal)));
+  const fObj = VIZ_FORMATS.find(f => f.id === modeVal) || VIZ_FORMATS[0];
+  const sObj = STYLE_ITEMS.find(s => s.id === styleVal) || STYLE_ITEMS[0];
+  const modeLabel = modeVal === 'auto' ? 'Auto format' : fObj.label;
+  const styleLabel = styleVal === 'auto' ? 'Auto style' : sObj.name;
+  const badge = $('#viz-active-badge'), title = $('#viz-doc-title'), meta = $('#viz-doc-meta'), body = $('#viz-doc-body');
+  if (badge) badge.textContent = `${modeLabel} · ${styleLabel}`;
+  if (title) title.textContent = `${modeLabel} in ${styleLabel} layout`;
+  if (meta) meta.textContent = sObj.badge;
+  if (body) {
+    body.innerHTML = `<div class="viz-timeline"><b>What happened:</b> ${fObj.sample}</div>` + (VIZ_STYLE_MOCKUPS[styleVal] || VIZ_STYLE_MOCKUPS.outline);
+  }
+}
 $('#auto-format-toggle')?.addEventListener('change', () => {
   const on = $('#auto-format-toggle').checked;
   if (on) {
@@ -337,12 +398,13 @@ $('#inline_mode')?.addEventListener('change', () => {
   syncPresetButtons();
   updateLaunchSummary();
 });
-$('#o_mode')?.addEventListener('change', syncAutoFormatFromMode);
+$('#o_mode')?.addEventListener('change', () => { syncAutoFormatFromMode(); syncPresetButtons(); });
 $('#auto-style-toggle')?.addEventListener('change', () => {
   const cur = $('#o_style').value;
   const next = $('#auto-style-toggle').checked ? 'auto' : (cur && cur !== 'auto' ? cur : 'outline');
   $('#o_style').value = next;
   syncAutoStyleFromStyle();
+  syncPresetButtons();
   updateLaunchSummary();
   persistNoteStyle(next);
 });
@@ -350,6 +412,7 @@ $('#style-pill')?.addEventListener('click', () => openStylePopup($('#o_style')))
 $('#o_style_btn')?.addEventListener('click', () => openStylePopup($('#o_style')));
 $('#o_style')?.addEventListener('change', () => {
   syncAutoStyleFromStyle();
+  syncPresetButtons();
   updateLaunchSummary();
   persistNoteStyle($('#o_style').value);
 });
@@ -1791,7 +1854,7 @@ $('#wiz-ollama-install')?.addEventListener('click', () => pollWizOllama(true));
 /* ---------------- Live Spotlight App Walkthrough ---------------- */
 const TOUR_STOPS = [
   { sel: '#sources', title: '1. Add your lecture', body: 'Paste YouTube, Shorts, Instagram Reels, or TikTok links — or drop one or multiple video, audio, PowerPoint, or PDF files here.' },
-  { sel: '.switch-chip', title: '2. Auto format & Quick presets', body: 'Keep Auto format ON to let AI pick the best layout, turn it off to choose manually, or click any Quick preset card below.' },
+  { sel: '#style-visualizer', title: '2. Preview formats & note styles', body: 'Click any Format or Note style pill here to see a live preview of how your notes will be structured — or keep both on Auto.' },
   { sel: '#ws-model-pill', title: '3. AI model & Note options', body: 'Switch your AI model anytime from this pill, or click Note options on the right for language, detail level, and PDF/Word export.' },
   { sel: '.side-nav button[data-tab="history"]', title: '4. Read & Ask AI', body: 'When your notes finish generating, they open here automatically with an Ask AI chat panel right beside them!' },
 ];
