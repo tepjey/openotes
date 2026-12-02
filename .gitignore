@@ -21,11 +21,13 @@ __pycache__/
 .env
 .env.*
 
-# AI assistant workspace files
+# AI assistant workspace files & promo videos
 .agents/
 .opencode/
 .summer/
 skills-lock.json
+hf-launch/
+promo-video/
 
 # Editor / OS files
 .vscode/

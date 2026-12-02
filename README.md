@@ -1,40 +1,119 @@
 <div align="center">
 
-<img src="logo.png" alt="openotes logo" width="88" />
+<img src="logo.png" alt="openotes logo" width="92" />
 
 # openotes
 
 **Turn lectures, short-form videos, audio recordings, and slide decks into structured study notes — locally.**
 
-[![Python](https://img.shields.io/badge/Python-3.10--3.12-3776AB?logo=python&logoColor=white)](#quick-start)
-[![FastAPI](https://img.shields.io/badge/FastAPI-Local_Web_App-009688?logo=fastapi&logoColor=white)](#how-it-works)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.10--3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](#quick-start)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Local_Web_App-009688?style=for-the-badge&logo=fastapi&logoColor=white)](#architecture--pipeline)
+[![Local AI](https://img.shields.io/badge/Ollama-Local_AI-1A1D2E?style=for-the-badge)](#ai-connections)
+[![License: MIT](https://img.shields.io/badge/License-MIT-3B6BFF?style=for-the-badge)](LICENSE)
+
+<p>
+  <a href="#key-features">Features</a> •
+  <a href="#architecture--pipeline">Architecture</a> •
+  <a href="#quick-start">Quick Start</a> •
+  <a href="#ai-connections">AI Connections</a> •
+  <a href="#how-it-works">How It Works</a> •
+  <a href="#local-data--privacy">Privacy</a>
+</p>
+
+<br />
+
+<img src="docs/hero-banner.png" alt="openotes — transform videos, audio, and slides into structured study notes with clickable timestamps and Ask AI" width="100%" />
 
 </div>
 
 ---
 
-**openotes** runs on your PC and transforms **YouTube videos, YouTube Shorts, Instagram Reels, TikToks, local video/audio files, and `.pptx` / `.pdf` slides** into formatted **Markdown, PDF, and Word** notes with clickable timestamps, extracted figures, and a built-in **Ask AI** chat panel.
-
-## Table of Contents
-
-- [Key Features](#key-features)
-- [Quick Start](#quick-start)
-- [First-Run Setup & Downloads](#first-run-setup--downloads)
-- [AI Connections](#ai-connections)
-- [How It Works](#how-it-works)
-- [Local Data & Privacy](#local-data--privacy)
-- [License](#license)
+**openotes** runs locally on your PC and transforms **YouTube videos, YouTube Shorts, Instagram Reels, TikToks, local video/audio files, and `.pptx` / `.pdf` slides** into clean, formatted **Markdown, PDF, and Word** study notes—complete with clickable video timestamps, extracted figures, customizable note styles, dark mode, and a built-in **Ask AI** chat panel.
 
 ---
 
 ## Key Features
 
-- **Multi-Source Input & Validation** — Paste YouTube, Shorts, Instagram Reels, or TikTok links (one per line) and/or drag-and-drop multiple files (`MP4`, `MKV`, `WEBM`, `MOV`, `AVI`, `M4V`, `MP3`, `WAV`, `M4A`, `AAC`, `FLAC`, `OGG`, `OPUS`, `PPTX`, `PDF`) with instant client-side validation.
-- **Smart Auto Transcript + Frame/OCR Fallback** — Uses video captions when available and falls back to local GPU/CPU speech-to-text (**NVIDIA Parakeet TDT 0.6B v3** or **Whisper Large v3**). If a video has no audio track or no spoken speech (e.g. visual/text-only Reels), it automatically falls back to **frame sampling + EasyOCR (GPU → CPU → Tesseract)** and vision figure analysis.
-- **Auto Format Selection & Presets** — Keep **Auto format** on to let the AI pick the best template (**Lecture notes**, **Lecture summary**, **Meeting minutes**, **Instructions & assignments**, or **Workshop & walkthrough**) and generate immediately, or pick a 1-click preset (**Study**, **Quick recap**, **Meeting minutes**, **Workshop**).
-- **Merged Note Reader & Ask AI Chat** — Completed notes open directly in **History** with clickable video timestamps, inline Markdown editing, PDF/Word/Markdown downloads, **Regenerate…** (re-using cached transcripts, OCR, and figure descriptions), and a side-by-side **Ask AI about this note** chat panel.
-- **Guided Onboarding & In-App Tool Manager** — Includes a 2-step first-run setup wizard, a 4-stop interactive spotlight walkthrough, a **System Check** readiness modal, and an in-app **Downloads & Setup** panel.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🎬 Multi-Source Input & Validation</h3>
+      Paste YouTube, Shorts, Instagram Reels, or TikTok links (one per line) and/or drag-and-drop multiple files (<code>MP4</code>, <code>MKV</code>, <code>WEBM</code>, <code>MOV</code>, <code>AVI</code>, <code>M4V</code>, <code>MP3</code>, <code>WAV</code>, <code>M4A</code>, <code>AAC</code>, <code>FLAC</code>, <code>OGG</code>, <code>OPUS</code>, <code>PPTX</code>, <code>PDF</code>) with instant client-side validation.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🧠 Smart Transcript + OCR Fallback</h3>
+      Uses video captions when available, falls back to local GPU/CPU speech-to-text (<strong>NVIDIA Parakeet TDT 0.6B v3</strong> or <strong>Whisper Large v3</strong>), and automatically switches to <strong>frame sampling + EasyOCR / Tesseract</strong> plus vision figure analysis for silent or text-only Reels.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>✨ Auto Format & Note Style Presets</h3>
+      Keep <strong>Auto format</strong> on to let AI pick the best template (<em>Lecture notes</em>, <em>Lecture summary</em>, <em>Meeting minutes</em>, <em>Instructions &amp; assignments</em>, or <em>Workshop &amp; walkthrough</em>), or choose a 1-click preset (<strong>Study</strong>, <strong>Quick recap</strong>, <strong>Meeting minutes</strong>, <strong>Workshop</strong>) with a collapsible Format &amp; Note Style visualizer.
+    </td>
+    <td width="50%" valign="top">
+      <h3>💬 Note Reader & Ask AI Chat</h3>
+      Completed notes open in <strong>History</strong> with clickable timestamps, inline Markdown editing, PDF/Word/Markdown downloads, <strong>Regenerate…</strong> (reusing cached transcripts, OCR, and figures), light/dark mode toggle, and a side-by-side <strong>Ask AI about this note</strong> chat panel.
+    </td>
+  </tr>
+</table>
+
+> [!TIP]
+> First-time users get a **2-step setup wizard**, a **4-stop interactive spotlight walkthrough**, a **System Check** readiness modal, and an in-app **Downloads & Setup** manager.
+
+---
+
+## Architecture & Pipeline
+
+### End-to-End Processing Flow
+
+```mermaid
+flowchart LR
+    subgraph Inputs ["1. Multi-Source Inputs"]
+        A1["YouTube / Shorts\nReels / TikTok"]
+        A2["Local Video & Audio\nMP4 · MKV · MP3 · WAV"]
+        A3["Slide Decks & Docs\n.pptx · .pdf"]
+    end
+
+    subgraph Extract ["2. Extraction & Fallbacks"]
+        B1["yt-dlp + Deno\nCaptions & Media"]
+        B2["Parakeet v3 / Whisper v3\nGPU or CPU ASR"]
+        B3["ffmpeg + imagehash\nEasyOCR / Tesseract"]
+        B4["python-pptx / pypdf\nLibreOffice Slide Render"]
+    end
+
+    subgraph AI ["3. Vision & Synthesis"]
+        C1["Ollama / LM Studio\n(100% Offline)"]
+        C2["OpenRouter\n(Cloud Models)"]
+    end
+
+    subgraph Output ["4. Study Workspace"]
+        D1["Markdown · PDF · Word\nClickable Timestamps"]
+        D2["Extracted Figures\n& Inline Editor"]
+        D3["Ask AI Chat Panel\nGrounded Q&A"]
+    end
+
+    A1 --> B1 --> B2
+    A2 --> B2
+    B2 --> B3
+    A3 --> B4 --> B3
+    B3 --> C1 & C2
+    C1 & C2 --> D1 & D2 & D3
+```
+
+### Smart Speech & Visual Fallback Decision
+
+```mermaid
+flowchart TD
+    Start(["Video / Link Input"]) --> Cap{"Captions\navailable?"}
+    Cap -- Yes --> Synth["Synthesize Structured Notes"]
+    Cap -- No --> ASR["Run Local ASR\n(Parakeet TDT 0.6B v3 / Whisper Large v3)"]
+    ASR --> Speech{"Spoken audio\ndetected?"}
+    Speech -- Yes --> Visual["Sample Key Frames + Vision Figures"]
+    Speech -- No --> OCR["Frame Sampling + EasyOCR\n(GPU -> CPU -> Tesseract)"]
+    Visual --> Synth
+    OCR --> Synth
+    Synth --> Export(["Save to History · Export .md / .pdf / .docx"])
+```
 
 ---
 
