@@ -133,6 +133,7 @@ function fillSettingsForm() {
   $('#s_or_effort').value = s.openrouter_effort || 'default';
   $('#s_local_url').value = s.local_url || 'http://127.0.0.1:11434/v1';
   $('#s_local_model').value = s.local_model || 'gemma3:12b';
+  $('#s_delete_media').checked = Boolean(s.delete_uploaded_media);
   $('#s_keyhint').textContent = s.openrouter_key_set ? '(saved ' + s.openrouter_key_hint + ')' : '(not set)';
 }
 const DETAIL_HINTS = {
@@ -452,7 +453,8 @@ $('#s_save').onclick = async () => {
     openrouter_model: $('#s_or_model').value.trim(),
     openrouter_effort: $('#s_or_effort').value,
     local_url: $('#s_local_url').value.trim() || 'http://127.0.0.1:11434/v1',
-    local_model: $('#s_local_model').value.trim() || 'gemma3:12b' };
+    local_model: $('#s_local_model').value.trim() || 'gemma3:12b',
+    delete_uploaded_media: $('#s_delete_media').checked };
   const k = $('#s_key').value.trim(); if (k) body.openrouter_api_key = k;
   const button = $('#s_save'), msg = $('#s_msg');
   if (body.provider === 'openrouter' && !k && !status?.settings?.openrouter_key_set) {

@@ -9,6 +9,8 @@
 [![Python](https://img.shields.io/badge/Python-3.10--3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](#quick-start)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Local_Web_App-009688?style=for-the-badge&logo=fastapi&logoColor=white)](#architecture--pipeline)
 [![Local AI](https://img.shields.io/badge/Ollama-Local_AI-1A1D2E?style=for-the-badge)](#ai-connections)
+[![Contributions Welcome](https://img.shields.io/badge/Contributions-Welcome-brightgreen?style=for-the-badge)](#contributing)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support_the_Project-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/tepjey)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3B6BFF?style=for-the-badge)](LICENSE)
 
 <p>
@@ -17,7 +19,8 @@
   <a href="#quick-start">Quick Start</a> •
   <a href="#ai-connections">AI Connections</a> •
   <a href="#how-it-works">How It Works</a> •
-  <a href="#local-data--privacy">Privacy</a>
+  <a href="#local-data--privacy">Privacy</a> •
+  <a href="#contributing">Contributing</a>
 </p>
 
 <br />
@@ -194,6 +197,23 @@ Configure or switch providers anytime under **Settings → AI connection**:
 - `data/settings.json` stores your local preferences and API key (excluded from Git via `.gitignore`).
 - Speech recognition and AI vision/synthesis can make mistakes — always review generated notes before relying on them for exams or critical work.
 - Respect the terms of service of YouTube, Instagram, TikTok, and your AI providers, and only download media you are permitted to use.
+
+---
+
+## Contributing
+
+**openotes** is open for contributions! Whether you'd like to report a bug, suggest a feature, improve documentation or note prompts, add macOS/Linux support, or contribute to the FastAPI backend and frontend UI, your help is welcome.
+
+- **Report bugs or request features**: [Open an Issue](https://github.com/tepjey/openotes/issues)
+- **Contribute code or docs**: Fork the repo, create a branch, test locally, and open a Pull Request (for major changes, please open an issue first to discuss).
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, project structure, and PR guidelines.
+
+---
+
+## Support
+
+If **openotes** saves you time or helps with your studies, you can support its development on [Ko-fi](https://ko-fi.com/tepjey).
 
 ---
 

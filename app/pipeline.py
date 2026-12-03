@@ -409,6 +409,27 @@ def regenerate(jd: Path, st: dict, ctl, title: str | None = None) -> dict:
     return _notes_and_export(jd, ctx, st, ctl)
 
 
+def _cleanup_uploaded_media(ctx: dict, jd: Path, ctl) -> None:
+    """Delete local uploaded video/audio copies after notes are written to save disk space."""
+    removed = False
+    for s in ctx.get("sources", []):
+        p = Path(s["path"]) if s.get("path") else None
+        if p and p.is_file():
+            try:
+                p.unlink()
+                removed = True
+            except OSError:
+                pass
+    up = jd / "uploads"
+    if up.is_dir() and not any(up.iterdir()):
+        try:
+            up.rmdir()
+        except OSError:
+            pass
+    if removed:
+        ctl.log("Removed uploaded media to save disk space.")
+
+
 def _notes_and_export(jd: Path, ctx: dict, st: dict, ctl) -> dict:
     mode, style, timestamps = _resolve_output(ctx, st)
     ctx["output"] = {"mode": mode, "style": style, "timestamps": timestamps}
@@ -418,6 +439,8 @@ def _notes_and_export(jd: Path, ctx: dict, st: dict, ctl) -> dict:
     md = _resolve_figures(md, jd)
     ctl.stage("Exporting", 94)
     outs = _export(md, jd, st, ctx["title"], ctl)
+    if st.get("delete_uploaded_media"):
+        _cleanup_uploaded_media(ctx, jd, ctl)
     ctl.stage("Done", 100)
     return {"title": ctx["title"], "outputs": outs, "mode": mode, "style": style, "timestamps": timestamps,
             "recommendation": ctx.get("recommendation", {}), "media": _media_info(ctx)}

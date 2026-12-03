@@ -71,6 +71,7 @@ DEFAULTS = {
     "frame_interval_s": 2.0,
     "include_screenshots": True,
     "add_quiz": False,
+    "delete_uploaded_media": False,      # remove local uploaded video/audio after notes finish
     "language": "English",
 }
 
