@@ -10,6 +10,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-Local_Web_App-009688?style=for-the-badge&logo=fastapi&logoColor=white)](#architecture--pipeline)
 [![Local AI](https://img.shields.io/badge/Ollama-Local_AI-1A1D2E?style=for-the-badge)](#ai-connections)
 [![Contributions Welcome](https://img.shields.io/badge/Contributions-Welcome-brightgreen?style=for-the-badge)](#contributing)
+[![CI](https://img.shields.io/github/actions/workflow/status/tepjey/openotes/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/tepjey/openotes/actions/workflows/ci.yml)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support_the_Project-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/tepjey)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3B6BFF?style=for-the-badge)](LICENSE)
 
