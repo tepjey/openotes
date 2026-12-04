@@ -23,6 +23,9 @@ import pypandoc
 from . import asr, config, downloads, export, llm
 from .jobs import get_manager
 from .pipeline import kind_of
+from .recorder import get_recorder
+from .recorder_notify import notify_windows
+from .recorder_windows import list_windows
 
 config.ensure_path()
 app = FastAPI(title="openotes")
@@ -272,6 +275,7 @@ def delete_job(jid: str):
         except OSError:
             raise HTTPException(500, "Could not delete all note files. Please retry.")
         get_manager().jobs.pop(jid, None)
+        get_recorder().clear_job_id(jid)
     return {"ok": True}
 
 
@@ -464,4 +468,235 @@ def download(jid: str, fmt: str):
 def open_folder(jid: str):
     j = _job(jid)
     os.startfile(str(j.dir))                                 # Windows only; local personal use
+    return {"ok": True}
+
+
+
+# ---------------------------------------------------------------- lecture recorder
+class StartRecordingBody(BaseModel):
+    hwnd: int
+    title: str = Field(default="", max_length=200)
+    capture_mode: str = Field(default="video")
+    audio_source: str = Field(default="app")
+    fps: int = Field(default=24, ge=10, le=60)
+    max_height: int = Field(default=1080, ge=0, le=4320)
+    max_duration_s: int = Field(default=0, ge=0, le=43200)
+    include_mic: bool = False
+    capture_cursor: bool = False
+    auto_generate: bool = True
+    options: dict = Field(default_factory=dict)
+
+
+class StopRecordingBody(BaseModel):
+    auto_generate: bool = False
+    options: dict = Field(default_factory=dict)
+
+
+class GenerateFromRecordingBody(BaseModel):
+    options: dict = Field(default_factory=dict)
+
+
+def _safe_rec_id(rec_id: str) -> str:
+    if not rec_id or "/" in rec_id or "\\" in rec_id or ".." in rec_id:
+        raise HTTPException(400, "invalid recording id")
+    return rec_id
+
+
+def _create_job_from_recording(rec_id: str, options: dict | None = None) -> dict:
+    rec = get_recorder()
+    meta, media = rec.get_recording(rec_id)
+    mgr = get_manager()
+    jid = mgr.new_id()
+    up = config.JOBS / jid / "uploads"
+    up.mkdir(parents=True, exist_ok=True)
+    safe = "".join(c for c in (meta.get("title") or "lecture") if c.isalnum() or c in " -_()").strip() or "lecture"
+    ext = media.suffix or ".mp4"
+    name = f"{safe[:80]}{ext}"
+    dst = up / name
+    shutil.copy2(media, dst)
+    job_files = [{"name": name, "kind": kind_of(name), "path": str(dst)}]
+
+    refs = meta.get("refs") or {}
+    refs_dir = config.RECORDINGS / rec_id / "refs"
+    for rf in refs.get("files") or []:
+        rname = Path(rf.get("name", "")).name
+        src = refs_dir / rname
+        if rname and src.is_file():
+            rdst = up / rname
+            if rdst.exists():
+                rdst = up / f"ref_{rname}"
+            shutil.copy2(src, rdst)
+            job_files.append({"name": rdst.name, "kind": kind_of(rdst.name), "path": str(rdst)})
+
+    ref_urls = [u for u in (refs.get("urls") or []) if isinstance(u, str) and u.strip()]
+
+    job = mgr.create(
+        {
+            "title": meta.get("title", ""),
+            "urls": ref_urls,
+            "files": job_files,
+            "options": options or {},
+            "rec_id": rec_id,
+        },
+        jid,
+    )
+    rec.set_job_id(rec_id, jid)
+    return job.to_dict()
+
+
+@app.get("/api/recorder/windows")
+def recorder_windows():
+    return {"windows": list_windows()}
+
+
+@app.get("/api/recorder/status")
+def recorder_status():
+    rec = get_recorder()
+    st = rec.status()
+    auto_rec_id, auto_opts = rec.pop_pending_auto_job()
+    if auto_rec_id:
+        try:
+            st["auto_job"] = _create_job_from_recording(auto_rec_id, auto_opts)
+        except Exception:
+            pass
+    return st
+
+
+@app.post("/api/recorder/notify-test")
+def recorder_notify_test():
+    notify_windows(
+        "openotes — Notifications active",
+        "You will receive alerts if a recording window is minimized, closed, or hits an error.",
+        level="info",
+    )
+    return {"ok": True}
+
+
+@app.post("/api/recorder/start")
+def recorder_start(body: StartRecordingBody):
+    try:
+        return get_recorder().start(
+            hwnd=body.hwnd,
+            title=body.title,
+            capture_mode=body.capture_mode,
+            audio_source=body.audio_source,
+            fps=body.fps,
+            max_height=body.max_height,
+            max_duration_s=body.max_duration_s,
+            include_mic=body.include_mic,
+            capture_cursor=body.capture_cursor,
+            auto_generate=body.auto_generate,
+            options=body.options,
+        )
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+
+
+@app.post("/api/recorder/stop")
+def recorder_stop(body: StopRecordingBody | None = None):
+    try:
+        meta = get_recorder().stop()
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+    job_dict = None
+    if body and body.auto_generate:
+        job_dict = _create_job_from_recording(meta["rec_id"], body.options)
+    return {"recording": meta, "job": job_dict}
+
+
+@app.post("/api/recorder/recordings/{rec_id}/refs")
+async def recorder_add_refs(
+    rec_id: str,
+    urls: str = Form(""),
+    files: list[UploadFile] = File(default=[]),
+):
+    _safe_rec_id(rec_id)
+    rec_dir = config.RECORDINGS / rec_id
+    if not rec_dir.is_dir():
+        raise HTTPException(404, "recording not found")
+    refs_dir = rec_dir / "refs"
+    saved: list[dict] = []
+    for f in files:
+        if not f.filename:
+            continue
+        name = Path(f.filename).name
+        k = kind_of(name)
+        if k == "other":
+            raise HTTPException(400, f"Unsupported reference file type: {name}")
+        refs_dir.mkdir(parents=True, exist_ok=True)
+        dst = refs_dir / name
+        with dst.open("wb") as out:
+            while chunk := await f.read(1024 * 1024):
+                out.write(chunk)
+        saved.append({"name": name, "kind": k})
+    url_list = [u.strip() for u in urls.splitlines() if u.strip()]
+    refs = get_recorder().add_refs(rec_id, saved, url_list)
+    return {"refs": refs}
+
+
+@app.delete("/api/recorder/recordings/{rec_id}/refs/{name}")
+def recorder_remove_ref(rec_id: str, name: str):
+    _safe_rec_id(rec_id)
+    try:
+        refs = get_recorder().remove_ref(rec_id, name)
+    except FileNotFoundError:
+        raise HTTPException(404, "recording not found")
+    return {"refs": refs}
+
+
+@app.get("/api/recorder/recordings")
+def recorder_list():
+    rec = get_recorder()
+    jobs = get_manager().jobs
+    recs = rec.list_recordings()
+    for r in recs:
+        jid = r.get("job_id") or ""
+        if jid and jid in jobs:
+            j = jobs[jid]
+            jd = j.to_dict()
+            r["job_status"] = j.status
+            r["job_title"] = jd.get("title") or ""
+        else:
+            if jid:
+                rec.set_job_id(r["rec_id"], "")
+                r["job_id"] = ""
+            r["job_status"] = ""
+            r["job_title"] = ""
+    return {"recordings": recs}
+
+
+@app.get("/api/recorder/recordings/{rec_id}/file")
+def recorder_file(rec_id: str):
+    _safe_rec_id(rec_id)
+    try:
+        meta, media = get_recorder().get_recording(rec_id)
+    except FileNotFoundError:
+        raise HTTPException(404, "recording not found")
+    safe = "".join(c for c in (meta.get("title") or "lecture") if c.isalnum() or c in " -_()").strip() or "lecture"
+    ext = media.suffix or ".mp4"
+    mtype = "audio/mp4" if ext == ".m4a" else "video/mp4"
+    return FileResponse(media, filename=f"{safe[:80]}{ext}", media_type=mtype)
+
+
+@app.post("/api/recorder/recordings/{rec_id}/generate")
+def recorder_generate(rec_id: str, body: GenerateFromRecordingBody | None = None):
+    _safe_rec_id(rec_id)
+    try:
+        job = _create_job_from_recording(rec_id, body.options if body else {})
+    except FileNotFoundError:
+        raise HTTPException(404, "recording not found")
+    return {"job": job}
+
+
+@app.delete("/api/recorder/recordings/{rec_id}")
+def recorder_delete(rec_id: str):
+    _safe_rec_id(rec_id)
+    rec_dir = (config.RECORDINGS / rec_id).resolve()
+    if not str(rec_dir).startswith(str(config.RECORDINGS.resolve())) or not rec_dir.is_dir():
+        raise HTTPException(404, "recording not found")
+    if get_recorder().status().get("rec_id") == rec_id:
+        raise HTTPException(409, "cannot delete an active recording")
+    shutil.rmtree(rec_dir)
     return {"ok": True}

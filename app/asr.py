@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import gc
 import threading
+import wave
 from pathlib import Path
 from typing import Callable
+
+import numpy as np
 
 from .config import ASR_MODELS
 from .gpu_setup import setup_cuda_dlls
@@ -46,17 +49,52 @@ def _load(log: Callable[[str], None], model_key: str = "parakeet-v3"):
         _model = None
         _loaded_key = None
         gc.collect()
+        try:
+            import torch
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass
 
     spec = _spec(model_key)
-    setup_cuda_dlls()
-    import onnx_asr
-    import onnxruntime as ort
 
     if not model_present(model_key):
         log(f"Downloading {spec['label']} ({spec['detail']}, first run only)…")
         from huggingface_hub import snapshot_download
         # plain folder (not the symlinked HF cache): onnxruntime rejects symlinked external-data files
         snapshot_download(spec["repo"], local_dir=str(spec["dir"]), allow_patterns=spec["patterns"])
+
+    if spec["loader"] == "transformers-whisper":
+        import torch
+        from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor, pipeline
+
+        use_cuda = torch.cuda.is_available()
+        device = "cuda:0" if use_cuda else "cpu"
+        dtype = torch.float16 if use_cuda else torch.float32
+        processor = AutoProcessor.from_pretrained(str(spec["dir"]), local_files_only=True)
+        model = AutoModelForSpeechSeq2Seq.from_pretrained(
+            str(spec["dir"]),
+            torch_dtype=dtype,
+            low_cpu_mem_usage=True,
+            local_files_only=True,
+        ).to(device)
+        _model = pipeline(
+            "automatic-speech-recognition",
+            model=model,
+            tokenizer=processor.tokenizer,
+            feature_extractor=processor.feature_extractor,
+            torch_dtype=dtype,
+            device=device,
+            chunk_length_s=28,
+        )
+        _loaded_key = model_key
+        _provider = "CUDA" if use_cuda else "CPU"
+        log(f"{spec['label']} loaded on {_provider}")
+        return
+
+    setup_cuda_dlls()
+    import onnx_asr
+    import onnxruntime as ort
 
     want = ["CUDAExecutionProvider", "CPUExecutionProvider"]
     avail = ort.get_available_providers()
@@ -76,10 +114,47 @@ def _load(log: Callable[[str], None], model_key: str = "parakeet-v3"):
     log(f"{spec['label']} loaded on {_provider.replace('ExecutionProvider', '')}")
 
 
+def _read_wav_float32(wav: Path) -> tuple[np.ndarray, int]:
+    with wave.open(str(wav), "rb") as wf:
+        sr = wf.getframerate()
+        ch = wf.getnchannels()
+        frames = wf.readframes(wf.getnframes())
+    audio = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+    if ch > 1:
+        audio = audio.reshape(-1, ch).mean(axis=1)
+    return audio, sr
+
+
 def transcribe(wav: Path, log: Callable[[str], None], model_key: str = "parakeet-v3") -> list[dict]:
     """Return [{'start','end','text'}] speech segments."""
     with _lock:
         _load(log, model_key)
+        spec = _spec(model_key)
+        if spec["loader"] == "transformers-whisper":
+            audio, sr = _read_wav_float32(wav)
+            if len(audio) == 0:
+                return []
+            res = _model(
+                {"array": audio, "sampling_rate": sr},
+                return_timestamps=True,
+                generate_kwargs={"language": "ms", "task": "transcribe"},
+            )
+            dur = float(len(audio) / max(1, sr))
+            segs: list[dict] = []
+            for c in res.get("chunks") or []:
+                text = (c.get("text") or "").strip()
+                if not text:
+                    continue
+                ts = c.get("timestamp") or (0.0, dur)
+                start = float(ts[0]) if ts[0] is not None else 0.0
+                end = float(ts[1]) if len(ts) > 1 and ts[1] is not None else dur
+                segs.append({"start": start, "end": end, "text": text})
+            if not segs:
+                full_text = (res.get("text") or "").strip()
+                if full_text:
+                    segs.append({"start": 0.0, "end": dur, "text": full_text})
+            return segs
+
         m = _model.with_vad(_vad, max_speech_duration_s=30)
         segs = []
         for s in m.recognize(str(wav)):

@@ -74,6 +74,8 @@ function showTab(name) {
       x._enterTimer = setTimeout(() => x.classList.remove('is-entering'), 420);
     }
   });
+  if (name === 'record') loadRecorderTab();
+  else stopWindowAutoRefresh();
   if (name === 'history') loadHistory();
   if (name === 'chat') loadChatNotes();
   if (name === 'settings') { renderSystem(); loadDownloads(); }
@@ -174,7 +176,8 @@ function syncDetailHint() {
   if (elHint) elHint.textContent = DETAIL_HINTS[$('#o_detail').value] || '';
 }
 function activeLanguages() {
-  return $('#o_asr_model')?.value === 'whisper-large-v3' ? WHISPER_LANGUAGES : PARAKEET_LANGUAGES;
+  const m = $('#o_asr_model')?.value;
+  return (m === 'whisper-large-v3' || m === 'malaysian-whisper-v3-turbo') ? WHISPER_LANGUAGES : PARAKEET_LANGUAGES;
 }
 function syncLanguageOptions(preferred) {
   const inp = $('#o_language'), countEl = $('#o_lang_count'), pillTxt = $('#lang-pill-text');
@@ -289,7 +292,8 @@ function updateLaunchSummary() {
   const elSum = $('#launch-summary');
   if (!elSum) return;
   const prov = $('#o_provider').value === 'local' ? 'Local AI' : 'OpenRouter';
-  const asrName = $('#o_asr_model').value === 'whisper-large-v3' ? 'Whisper v3' : 'Parakeet v3';
+  const asrVal = $('#o_asr_model').value;
+  const asrName = asrVal === 'whisper-large-v3' ? 'Whisper v3' : (asrVal === 'malaysian-whisper-v3-turbo' ? 'Malaysian Whisper' : 'Parakeet v3');
   const tMode = $('#o_transcript').value;
   const hasUrls = Boolean($('#urls')?.value.trim()), hasFiles = files.length > 0;
   const stt = tMode === 'captions' ? 'Video captions' : tMode === 'auto' ? (hasFiles && !hasUrls ? asrName : hasUrls && !hasFiles ? `Auto (Captions → ${asrName})` : 'Auto STT') : asrName;
@@ -639,7 +643,8 @@ function renderModelPopup() {
   }
   if (mpState.mode === 'language') {
     const langs = activeLanguages();
-    const sttName = $('#o_asr_model')?.value === 'whisper-large-v3' ? 'Whisper Large v3' : 'Parakeet TDT 0.6B v3';
+    const sttVal = $('#o_asr_model')?.value;
+    const sttName = sttVal === 'whisper-large-v3' ? 'Whisper Large v3' : (sttVal === 'malaysian-whisper-v3-turbo' ? 'Malaysian Whisper v3 Turbo' : 'Parakeet TDT 0.6B v3');
     list.append(el('div', { className: 'mp-group', textContent: `${sttName} · ${langs.length} supported languages` }));
     const matches = langs.filter(l => !q || l.toLowerCase().includes(q));
     if (!matches.length) {
@@ -994,6 +999,7 @@ async function poll() {
     }
     loadStatus().catch(() => {});
     loadNoteJobs().catch(() => {});
+    loadSavedRecordings().catch(() => {});
     if (j.status === 'done') {
       $('#aj_done').classList.remove('hidden');
       $('#aj_view').onclick = () => { showTab('history'); openJob(j.id); };
@@ -2074,5 +2080,574 @@ $('#today').textContent = new Intl.DateTimeFormat(undefined, {
   maybeShowSetupGuide(jobs);
   const running = jobs.find(j => ['queued', 'running'].includes(j.status));
   if (running) watchJob(running.id, running.title);
+  pollRecorderStatus().catch(() => {});
   setInterval(() => loadStatus().catch(() => {}), 60000);
 })();
+
+
+/* ---------------- lecture recorder ---------------- */
+let recSelectedHwnd = null;
+let recSelectedFps = 24;
+let recCaptureMode = 'video';
+let recRefFiles = [];
+let recActiveId = '';
+let recLastWarn = '';
+let recPollTimer = null;
+let recWinTimer = null;
+let recLastWinSig = '';
+let recWindowsCache = [];
+
+function fmtDuration(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  const pad = n => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
+}
+
+function fmtBytes(bytes) {
+  if (!bytes) return '0 MB';
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(1)} MB`;
+}
+
+function fmtRecDate(ts) {
+  if (!ts) return '';
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+  }).format(new Date(ts * 1000));
+}
+
+function updateArmedWindow() {
+  const box = $('#rec-armed-box');
+  const titleEl = $('#rec-armed-title');
+  const metaEl = $('#rec-armed-meta');
+  const btn = $('#rec-start-btn');
+  if (!box || !titleEl || !metaEl || !btn) return;
+  const win = recWindowsCache.find(w => w.hwnd === recSelectedHwnd);
+  if (!win) {
+    box.classList.remove('is-armed', 'is-warn');
+    titleEl.textContent = 'Select a window on the left';
+    metaEl.textContent = '';
+    btn.disabled = true;
+    return;
+  }
+  titleEl.textContent = win.title;
+  if (recCaptureMode === 'video' && win.minimized) {
+    box.classList.remove('is-armed');
+    box.classList.add('is-warn');
+    metaEl.textContent = `${win.app_name} · Minimized — restore or switch to Audio only`;
+    btn.disabled = true;
+  } else {
+    box.classList.add('is-armed');
+    box.classList.remove('is-warn');
+    const dims = (recCaptureMode === 'video' && win.width && win.height) ? ` · ${win.width}×${win.height}` : '';
+    const modeTag = recCaptureMode === 'audio' ? ' · Audio only' : '';
+    metaEl.textContent = `${win.app_name}${dims}${modeTag}`;
+    btn.disabled = false;
+  }
+}
+
+function sendBrowserNotification(title, body) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try { new Notification(title, { body }); } catch {}
+}
+
+function renderRefChips() {
+  const box = $('#rec-ref-chips');
+  if (!box) return;
+  box.innerHTML = '';
+  recRefFiles.forEach((f, idx) => {
+    const rm = el('button', { type: 'button', textContent: '×', 'aria-label': `Remove ${f.name}` });
+    rm.onclick = () => { recRefFiles.splice(idx, 1); renderRefChips(); };
+    box.append(el('span', { className: 'rec-ref-chip' }, el('span', { textContent: f.name, title: f.name }), rm));
+  });
+}
+
+function addRefFiles(fileList) {
+  for (const f of fileList || []) {
+    if (!recRefFiles.some(x => x.name === f.name && x.size === f.size)) {
+      recRefFiles.push(f);
+    }
+  }
+  renderRefChips();
+}
+
+async function uploadRecordingRefs(recId, fileList, rawUrls) {
+  const urlLines = (rawUrls || '').split(/[\s,]+/).map(s => s.trim()).filter(Boolean);
+  if ((!fileList || !fileList.length) && !urlLines.length) return null;
+  const fd = new FormData();
+  fd.append('urls', urlLines.join('\n'));
+  (fileList || []).forEach(f => fd.append('files', f));
+  return api(`/api/recorder/recordings/${encodeURIComponent(recId)}/refs`, { method: 'POST', body: fd });
+}
+
+async function loadRecorderTab() {
+  await Promise.all([pollRecorderStatus(), loadRecorderWindows(true), loadSavedRecordings()]);
+  startWindowAutoRefresh();
+}
+
+function startWindowAutoRefresh() {
+  if (recWinTimer) return;
+  recWinTimer = setInterval(() => {
+    if (!$('#tab-record')?.classList.contains('active')) return;
+    if (document.visibilityState === 'hidden' || recPollTimer) return;
+    loadRecorderWindows(false).catch(() => {});
+  }, 3000);
+}
+
+function stopWindowAutoRefresh() {
+  if (recWinTimer) {
+    clearInterval(recWinTimer);
+    recWinTimer = null;
+  }
+}
+
+async function loadRecorderWindows(force = true) {
+  const list = $('#rec-window-list');
+  if (!list) return;
+  try {
+    const data = await api('/api/recorder/windows');
+    const wins = data.windows || [];
+    const sig = JSON.stringify(wins.map(w => [w.hwnd, w.title, w.category, w.minimized, w.width, w.height]));
+    if (!force && sig === recLastWinSig) return;
+    recLastWinSig = sig;
+    recWindowsCache = wins;
+    const otherWasOpen = !!$('.rec-other-group', list)?.open;
+    list.innerHTML = '';
+    if (!wins.length) {
+      list.append(el('p', { className: 'hint', textContent: 'No recordable windows detected. Open Google Meet, Zoom, or a browser window and it will appear here automatically.' }));
+      recSelectedHwnd = null;
+      updateArmedWindow();
+      return;
+    }
+
+    const groups = [
+      { key: 'meeting', label: 'Detected Meetings & Lectures', open: true },
+      { key: 'browser', label: 'Open Browsers', open: true },
+      { key: 'other', label: 'Other Windows', open: wins.every(w => w.category === 'other') },
+    ];
+
+    if (!wins.some(w => w.hwnd === recSelectedHwnd)) {
+      const firstValid = wins.find(w => !w.minimized) || wins[0];
+      recSelectedHwnd = firstValid ? firstValid.hwnd : null;
+    }
+
+    const renderWinItem = (w) => {
+      const item = el('button', {
+        type: 'button',
+        className: 'rec-win-item' + (w.hwnd === recSelectedHwnd ? ' selected' : '') + (w.minimized ? ' is-minimized' : ''),
+      });
+      item.onclick = () => {
+        recSelectedHwnd = w.hwnd;
+        $$('.rec-win-item', list).forEach(x => x.classList.remove('selected'));
+        item.classList.add('selected');
+        updateArmedWindow();
+      };
+      const dims = (!w.minimized && w.width && w.height) ? `${w.width}×${w.height}` : '';
+      const top = el('div', { className: 'rec-win-top' },
+        el('span', { className: 'rec-win-app', textContent: w.app_name }),
+        w.category === 'meeting' ? el('span', { className: 'rec-tag rec-tag-meet', textContent: 'Detected' }) : '',
+        w.minimized ? el('span', { className: 'rec-tag rec-tag-warn', textContent: 'Minimized' }) : '',
+        dims ? el('span', { className: 'rec-win-dims', textContent: dims }) : '',
+      );
+      const title = el('div', { className: 'rec-win-title', textContent: w.title });
+      item.append(top, title);
+      return item;
+    };
+
+    groups.forEach(g => {
+      const items = wins.filter(w => w.category === g.key);
+      if (!items.length) return;
+      if (g.key === 'other' && !g.open) {
+        const det = el('details', { className: 'rec-other-group', open: otherWasOpen },
+          el('summary', { textContent: `${g.label} (${items.length})` }),
+          el('div', { className: 'rec-group-grid' }, ...items.map(renderWinItem)),
+        );
+        list.append(det);
+      } else {
+        const sec = el('div', { className: 'rec-group' },
+          el('div', { className: 'rec-group-title', textContent: g.label }),
+          el('div', { className: 'rec-group-grid' }, ...items.map(renderWinItem)),
+        );
+        list.append(sec);
+      }
+    });
+    updateArmedWindow();
+  } catch (e) {
+    list.innerHTML = '';
+    list.append(el('p', { className: 'msg err', textContent: e.message }));
+  }
+}
+
+function syncStopButtonLabel() {
+  const stopBtn = $('#rec-stop-btn');
+  if (!stopBtn) return;
+  stopBtn.textContent = $('#rec-auto-notes')?.checked ? 'Stop & Generate Notes' : 'Stop & Save';
+}
+
+function recSvgIcon(id) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('class', 'icon');
+  s.setAttribute('aria-hidden', 'true');
+  const u = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  u.setAttribute('href', `#${id}`);
+  s.appendChild(u);
+  return s;
+}
+
+function renderRecorderStatus(st) {
+  const active = st.state === 'recording' || st.state === 'finalizing';
+  recActiveId = active ? (st.rec_id || '') : '';
+  $('#rec-nav-dot')?.classList.toggle('hidden', !active);
+  $('#rec-active-card')?.classList.toggle('hidden', !active);
+  $('#rec-setup-grid')?.classList.toggle('hidden', active);
+
+  const island = $('#rec-island');
+  if (island) {
+    island.classList.toggle('hidden', !active);
+    if (active) {
+      const timerTxt = st.state === 'finalizing' ? 'Saving…' : fmtDuration(st.elapsed_s);
+      $('#rec-island-timer').textContent = timerTxt;
+      const isWarn = !!(st.warning && st.state === 'recording');
+      island.classList.toggle('is-warn', isWarn);
+      $('#rec-island-label').textContent = isWarn
+        ? 'Minimized — click to fix'
+        : (st.app_name || st.title || 'Recording lecture');
+    }
+  }
+
+  if (active) {
+    $('#rec-timer').textContent = st.state === 'finalizing' ? 'Saving…' : fmtDuration(st.elapsed_s);
+    $('#rec-live-title').textContent = st.title || st.window_title || 'Recording…';
+    const resTag = st.capture_mode === 'audio'
+      ? 'Audio only'
+      : `${st.max_height ? `${st.max_height}p · ` : ''}${st.fps} fps`;
+    $('#rec-live-app').textContent = st.app_name ? `${st.app_name} · ${resTag}` : resTag;
+    const cd = $('#rec-countdown-pill');
+    if (cd) {
+      if (st.max_duration_s > 0 && st.state === 'recording') {
+        cd.textContent = `Auto-stop ${fmtDuration(st.remaining_s)}`;
+        cd.classList.remove('hidden');
+      } else {
+        cd.classList.add('hidden');
+      }
+    }
+    const refsCnt = $('#rec-live-refs-count');
+    if (refsCnt) refsCnt.textContent = st.refs_count ? `(${st.refs_count} attached)` : '';
+
+    const modeLabel = st.audio_mode === 'app_loopback'
+      ? 'App audio isolated'
+      : (st.audio_mode === 'system_loopback' ? 'System audio' : 'No app audio');
+    $('#rec-audio-pill').textContent = st.mic_active ? `${modeLabel} + Mic` : modeLabel;
+
+    const warn = $('#rec-live-warn');
+    if (st.warning) {
+      warn.textContent = st.warning;
+      warn.classList.remove('hidden');
+      if (st.warning !== recLastWarn) {
+        recLastWarn = st.warning;
+        sendBrowserNotification('openotes — Recording warning', st.warning);
+      }
+    } else {
+      warn.classList.add('hidden');
+      recLastWarn = '';
+    }
+    syncStopButtonLabel();
+    $('#rec-stop-btn').disabled = st.state === 'finalizing';
+  } else {
+    recLastWarn = '';
+  }
+}
+
+$('#rec-island')?.addEventListener('click', () => showTab('record'));
+
+async function pollRecorderStatus() {
+  const st = await api('/api/recorder/status');
+  renderRecorderStatus(st);
+  if (st.state === 'recording' || st.state === 'finalizing') {
+    if (!recPollTimer) {
+      recPollTimer = setInterval(() => pollRecorderStatus().catch(() => {}), 1000);
+    }
+  } else {
+    if (recPollTimer) {
+      clearInterval(recPollTimer);
+      recPollTimer = null;
+    }
+    if (st.error) {
+      const msg = $('#rec-msg');
+      if (msg) { msg.textContent = st.error; msg.className = 'msg err'; }
+      sendBrowserNotification('openotes — Recording error', st.error);
+    }
+    if (st.auto_stopped) {
+      await loadSavedRecordings();
+      if (st.auto_job) {
+        showTab('new');
+        watchJob(st.auto_job.id, st.auto_job.title);
+        loadNoteJobs();
+      }
+    }
+  }
+  return st;
+}
+
+async function loadSavedRecordings() {
+  const box = $('#rec-saved-list');
+  if (!box) return;
+  try {
+    const data = await api('/api/recorder/recordings');
+    const recs = data.recordings || [];
+    box.innerHTML = '';
+    if (!recs.length) {
+      box.append(el('p', { className: 'hint', textContent: 'No saved recordings yet. Record a window above to get started.' }));
+      return;
+    }
+    recs.forEach(r => {
+      const wrap = el('div', { className: 'rec-saved-item' });
+      const topRow = el('div', { className: 'rec-saved-row' });
+      const audioLabel = r.capture_mode === 'audio'
+        ? 'Audio only'
+        : (r.audio_mode === 'app_loopback' ? 'Isolated audio' : (r.audio_mode === 'system_loopback' ? 'System audio' : 'Video'));
+      const refCount = (r.refs?.files?.length || 0) + (r.refs?.urls?.length || 0);
+      const refTag = refCount ? `${refCount} ref${refCount > 1 ? 's' : ''}` : '';
+      const parts = [fmtRecDate(r.created), r.app_name || 'App', fmtDuration(r.duration_s), fmtBytes(r.file_size), audioLabel, refTag].filter(Boolean);
+      const displayTitle = (r.job_status === 'done' && r.job_title) ? r.job_title : (r.title || 'Lecture recording');
+      const info = el('div', { className: 'rec-saved-info' },
+        el('strong', { textContent: displayTitle, title: displayTitle }),
+        el('div', { className: 'hint', textContent: parts.join(' · ') }),
+      );
+      const actions = el('div', { className: 'rec-saved-actions' });
+
+      const startGen = async (btn) => {
+        setBusy(btn, true);
+        try {
+          const res = await post(`/api/recorder/recordings/${encodeURIComponent(r.rec_id)}/generate`, {
+            options: readOptions(),
+          });
+          showTab('new');
+          watchJob(res.job.id, res.job.title);
+          loadNoteJobs();
+        } catch (e) {
+          alert(e.message);
+        } finally {
+          setBusy(btn, false);
+        }
+      };
+
+      if (r.job_id && (r.job_status === 'queued' || r.job_status === 'running')) {
+        const progBtn = el('button', { type: 'button', className: 'primary', textContent: 'Generating…' });
+        progBtn.onclick = () => {
+          showTab('new');
+          watchJob(r.job_id, r.job_title || r.title);
+        };
+        actions.append(progBtn);
+      } else if (r.job_id && r.job_status === 'done') {
+        const viewBtn = el('button', { type: 'button', className: 'primary', textContent: 'View notes' });
+        viewBtn.onclick = () => {
+          showTab('history');
+          openJob(r.job_id);
+        };
+        actions.append(viewBtn);
+      } else {
+        const genBtn = el('button', { type: 'button', className: 'primary', textContent: 'Generate notes' });
+        genBtn.onclick = () => startGen(genBtn);
+        actions.append(genBtn);
+      }
+
+      const previewBtn = el('button', {
+        type: 'button',
+        className: 'rec-icon-btn',
+        title: 'Preview recording',
+        'aria-label': 'Preview recording',
+      }, recSvgIcon('icon-play'));
+      const previewWrap = el('div', { className: 'rec-preview-wrap hidden' });
+      previewBtn.onclick = () => {
+        const hidden = previewWrap.classList.toggle('hidden');
+        previewBtn.classList.toggle('is-active', !hidden);
+        previewBtn.title = hidden ? 'Preview recording' : 'Hide preview';
+        if (!hidden && !previewWrap.firstChild) {
+          const mediaTag = r.media_ext === 'm4a' ? 'audio' : 'video';
+          previewWrap.append(el(mediaTag, {
+            controls: true,
+            preload: 'metadata',
+            src: `/api/recorder/recordings/${encodeURIComponent(r.rec_id)}/file`,
+          }));
+        } else if (hidden && previewWrap.firstChild) {
+          previewWrap.firstChild.pause?.();
+        }
+      };
+      actions.append(previewBtn);
+
+      const dlLink = el('a', {
+        className: 'rec-icon-btn',
+        href: `/api/recorder/recordings/${encodeURIComponent(r.rec_id)}/file`,
+        title: 'Download MP4',
+        'aria-label': 'Download MP4',
+      }, recSvgIcon('icon-download'));
+      actions.append(dlLink);
+
+      if (r.job_id && r.job_status === 'done') {
+        const regenBtn = el('button', {
+          type: 'button',
+          className: 'rec-icon-btn',
+          title: 'Regenerate notes',
+          'aria-label': 'Regenerate notes',
+        }, recSvgIcon('icon-refresh'));
+        regenBtn.onclick = () => startGen(regenBtn);
+        actions.append(regenBtn);
+      }
+
+      const delBtn = el('button', {
+        type: 'button',
+        className: 'rec-icon-btn rec-icon-del',
+        title: 'Delete recording',
+        'aria-label': 'Delete recording',
+      }, recSvgIcon('icon-trash'));
+      delBtn.onclick = async () => {
+        if (!confirm('Delete this recording MP4?')) return;
+        await api(`/api/recorder/recordings/${encodeURIComponent(r.rec_id)}`, { method: 'DELETE' });
+        loadSavedRecordings();
+      };
+      actions.append(delBtn);
+
+      topRow.append(info, actions);
+      wrap.append(topRow, previewWrap);
+      box.append(wrap);
+    });
+  } catch (e) {
+    box.innerHTML = '';
+    box.append(el('p', { className: 'msg err', textContent: e.message }));
+  }
+}
+
+$$('#rec-mode-pills .rec-seg-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    recCaptureMode = b.dataset.mode === 'audio' ? 'audio' : 'video';
+    $$('#rec-mode-pills .rec-seg-btn').forEach(x => x.classList.toggle('active', x === b));
+    $('#rec-video-only-opts')?.classList.toggle('hidden', recCaptureMode === 'audio');
+    $('#rec-cursor-row')?.classList.toggle('hidden', recCaptureMode === 'audio');
+    updateArmedWindow();
+  });
+});
+
+$$('#rec-fps-pills .rec-fps-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    recSelectedFps = Number(b.dataset.fps || 24);
+    $$('#rec-fps-pills .rec-fps-btn').forEach(x => x.classList.toggle('active', x === b));
+  });
+});
+
+const refDrop = $('#rec-ref-drop');
+const refInput = $('#rec-ref-files');
+refDrop?.addEventListener('click', () => refInput?.click());
+refDrop?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); refInput?.click(); } });
+refDrop?.addEventListener('dragover', (e) => { e.preventDefault(); refDrop.classList.add('dragover'); });
+refDrop?.addEventListener('dragleave', () => refDrop.classList.remove('dragover'));
+refDrop?.addEventListener('drop', (e) => { e.preventDefault(); refDrop.classList.remove('dragover'); addRefFiles(e.dataTransfer?.files); });
+refInput?.addEventListener('change', () => { addRefFiles(refInput.files); refInput.value = ''; });
+
+$('#rec-live-ref-add-url')?.addEventListener('click', async () => {
+  const inp = $('#rec-live-ref-url');
+  const val = inp?.value.trim();
+  if (!val || !recActiveId) return;
+  try {
+    await uploadRecordingRefs(recActiveId, [], val);
+    inp.value = '';
+    await pollRecorderStatus();
+  } catch (e) { alert(e.message); }
+});
+$('#rec-live-ref-file-btn')?.addEventListener('click', () => $('#rec-live-ref-files')?.click());
+$('#rec-live-ref-files')?.addEventListener('change', async (e) => {
+  const fl = [...(e.target.files || [])];
+  e.target.value = '';
+  if (!fl.length || !recActiveId) return;
+  try {
+    await uploadRecordingRefs(recActiveId, fl, '');
+    await pollRecorderStatus();
+  } catch (err) { alert(err.message); }
+});
+
+$('#rec-test-notify')?.addEventListener('click', async () => {
+  if ('Notification' in window && Notification.permission === 'default') {
+    await Notification.requestPermission().catch(() => {});
+  }
+  await post('/api/recorder/notify-test', {});
+  sendBrowserNotification('openotes — Notifications active', 'Windows & browser alerts are working.');
+});
+
+$('#rec-refresh-btn')?.addEventListener('click', () => loadRecorderWindows(true));
+$('#rec-auto-notes-pre')?.addEventListener('change', (e) => {
+  if ($('#rec-auto-notes')) $('#rec-auto-notes').checked = e.target.checked;
+  syncStopButtonLabel();
+});
+$('#rec-auto-notes')?.addEventListener('change', (e) => {
+  if ($('#rec-auto-notes-pre')) $('#rec-auto-notes-pre').checked = e.target.checked;
+  syncStopButtonLabel();
+});
+
+$('#rec-start-btn')?.addEventListener('click', async () => {
+  const btn = $('#rec-start-btn');
+  const msg = $('#rec-msg');
+  if (!recSelectedHwnd) return;
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {});
+  }
+  msg.textContent = '';
+  msg.className = 'msg';
+  setBusy(btn, true);
+  try {
+    const autoGen = !!$('#rec-auto-notes-pre')?.checked;
+    const st = await post('/api/recorder/start', {
+      hwnd: recSelectedHwnd,
+      title: $('#rec-title').value.trim(),
+      capture_mode: recCaptureMode,
+      audio_source: $('#rec-audio-source')?.value || 'app',
+      fps: recSelectedFps,
+      max_height: Number($('#rec-max-height')?.value || 1080),
+      max_duration_s: Number($('#rec-auto-stop')?.value || 0),
+      include_mic: !!$('#rec-mic').checked,
+      capture_cursor: !!$('#rec-cursor').checked,
+      auto_generate: autoGen,
+      options: autoGen ? readOptions() : {},
+    });
+    const rawUrls = $('#rec-ref-urls')?.value || '';
+    if (st.rec_id && (recRefFiles.length || rawUrls.trim())) {
+      await uploadRecordingRefs(st.rec_id, recRefFiles, rawUrls);
+      recRefFiles = [];
+      renderRefChips();
+      if ($('#rec-ref-urls')) $('#rec-ref-urls').value = '';
+    }
+    await pollRecorderStatus();
+  } catch (e) {
+    msg.textContent = e.message;
+    msg.className = 'msg err';
+  } finally {
+    setBusy(btn, false);
+  }
+});
+
+$('#rec-stop-btn')?.addEventListener('click', async () => {
+  const btn = $('#rec-stop-btn');
+  setBusy(btn, true);
+  try {
+    const autoGen = !!$('#rec-auto-notes').checked;
+    const res = await post('/api/recorder/stop', {
+      auto_generate: autoGen,
+      options: autoGen ? readOptions() : {},
+    });
+    if ($('#rec-title')) $('#rec-title').value = '';
+    await pollRecorderStatus();
+    await loadSavedRecordings();
+    loadRecorderWindows(true).catch(() => {});
+    if (res.job) {
+      showTab('new');
+      watchJob(res.job.id, res.job.title);
+      loadNoteJobs();
+    }
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    setBusy(btn, false);
+  }
+});

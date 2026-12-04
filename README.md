@@ -52,13 +52,19 @@
     </td>
     <td width="50%" valign="top">
       <h3>🧠 Smart Transcript + OCR Fallback</h3>
-      Uses video captions when available, falls back to local GPU/CPU speech-to-text (<strong>NVIDIA Parakeet TDT 0.6B v3</strong> or <strong>Whisper Large v3</strong>), and automatically switches to <strong>frame sampling + EasyOCR / Tesseract</strong> plus vision figure analysis for silent or text-only Reels.
+      Uses video captions when available, falls back to local GPU/CPU speech-to-text (<strong>NVIDIA Parakeet TDT 0.6B v3</strong>, <strong>Whisper Large v3</strong>, or <strong>Malaysian Whisper Large v3 Turbo</strong> for Malay/Manglish), and automatically switches to <strong>frame sampling + EasyOCR / Tesseract</strong> plus vision figure analysis for silent or text-only Reels.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <h3>✨ Auto Format & Note Style Presets</h3>
       Keep <strong>Auto format</strong> on to let AI pick the best template (<em>Lecture notes</em>, <em>Lecture summary</em>, <em>Meeting minutes</em>, <em>Instructions &amp; assignments</em>, or <em>Workshop &amp; walkthrough</em>), or choose a 1-click preset (<strong>Study</strong>, <strong>Quick recap</strong>, <strong>Meeting minutes</strong>, <strong>Workshop</strong>) with a collapsible Format &amp; Note Style visualizer.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🎙️ Background Lecture Recorder</h3>
+      Auto-detects Google Meet, Zoom, Teams, Discord, and open browsers; records the target window in the background (ignoring overlapping windows) with isolated app audio, optional mic, Audio-only mode, auto-stop timer, Windows alerts, and attached reference slides/YouTube links.
     </td>
     <td width="50%" valign="top">
       <h3>💬 Note Reader & Ask AI Chat</h3>
@@ -181,7 +187,8 @@ Configure or switch providers anytime under **Settings → AI connection**:
 | Stage | Tooling | Execution |
 |---|---|---|
 | Captions & media download | `yt-dlp` (+ Deno for YouTube JS challenges) | CPU |
-| Speech-to-text | NVIDIA **Parakeet TDT 0.6B v3** or **Whisper Large v3 (int8)** (ONNX) + Silero VAD | **GPU** (CUDA) / CPU |
+| Background lecture capture | `windows-capture` (WGC) + WASAPI Process-Tree Loopback + `ffmpeg` | CPU |
+| Speech-to-text | **Parakeet TDT 0.6B v3**, **Whisper Large v3 (int8)**, or **Malaysian Whisper v3 Turbo** | **GPU** (CUDA) / CPU |
 | Frame sampling & de-duplication | `ffmpeg` + perceptual hash (`imagehash`) | CPU |
 | On-screen / slide OCR | **EasyOCR** (GPU → CPU fallback) → Tesseract fallback | **GPU** / CPU |
 | Slide decks | `python-pptx`, `pypdf`, LibreOffice → PDF → page images | CPU |
@@ -195,6 +202,7 @@ Configure or switch providers anytime under **Settings → AI connection**:
 
 - The server binds to **`127.0.0.1` only** and rejects cross-site `POST` requests.
 - `data/jobs/<id>/` stores per-job notes (`notes.md`, `notes.pdf`, `notes.docx`), extracted `figures/`, `context.json`, chat conversations, and logs.
+- `data/recordings/<id>/` stores recorded lectures (`recording.mp4` / `recording.m4a`), `meta.json`, and attached reference files.
 - `data/settings.json` stores your local preferences and API key (excluded from Git via `.gitignore`).
 - Speech recognition and AI vision/synthesis can make mistakes — always review generated notes before relying on them for exams or critical work.
 - Respect the terms of service of YouTube, Instagram, TikTok, and your AI providers, and only download media you are permitted to use.

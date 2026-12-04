@@ -10,6 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("OPENOTES_DATA_DIR") or (ROOT / "data"))
 JOBS = DATA / "jobs"
+RECORDINGS = DATA / "recordings"
 MODELS = ROOT / "models"
 STATIC = ROOT / "static"
 SETTINGS_FILE = DATA / "settings.json"
@@ -44,9 +45,19 @@ ASR_MODELS = {
         ],
         "quantization": "int8",
     },
+    "malaysian-whisper-v3-turbo": {
+        "label": "Malaysian Whisper Large v3 Turbo (Mesolitica)",
+        "detail": "Malay, Manglish & English, ~1.6 GB",
+        "repo": "mesolitica/Malaysian-whisper-large-v3-turbo-v3",
+        "dir": MODELS / "malaysian-whisper-large-v3-turbo-v3",
+        "loader": "transformers-whisper",
+        "marker": "model.safetensors",
+        "patterns": ["*.safetensors", "*.json", "*.txt"],
+        "quantization": None,
+    },
 }
 
-for p in (DATA, JOBS, MODELS):
+for p in (DATA, JOBS, RECORDINGS, MODELS):
     p.mkdir(parents=True, exist_ok=True)
 
 DEFAULTS = {

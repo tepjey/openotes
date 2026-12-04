@@ -27,6 +27,14 @@ DOWNLOAD_ITEMS: list[dict] = [
         "browser_url": "https://huggingface.co/onnx-community/whisper-large-v3-ONNX/tree/main",
     },
     {
+        "id": "malaysian-whisper-v3-turbo",
+        "kind": "asr",
+        "label": "Malaysian Whisper Large v3 Turbo (Mesolitica)",
+        "detail": "Malay, Manglish & English · ~1.6 GB",
+        "est_bytes": 1_620_000_000,
+        "browser_url": "https://huggingface.co/mesolitica/Malaysian-whisper-large-v3-turbo-v3/tree/main",
+    },
+    {
         "id": "ffmpeg",
         "kind": "tool",
         "label": "ffmpeg",

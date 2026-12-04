@@ -6,7 +6,7 @@
 <title>openotes</title>
 <link rel="icon" type="image/png" href="/static/feather-logo.png?v=3">
 <script>try{if(localStorage.getItem('openotes.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}</script>
-<link rel="stylesheet" href="/static/style.css?v=47">
+<link rel="stylesheet" href="/static/style.css?v=53">
 </head>
 <body>
 <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
@@ -25,6 +25,10 @@
   <symbol id="icon-zap" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></symbol>
   <symbol id="icon-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
   <symbol id="icon-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7l10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></symbol>
+  <symbol id="icon-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="icon-play" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></symbol>
+  <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/></symbol>
+  <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></symbol>
 </svg>
 <div class="app-shell">
 <aside class="sidebar" id="sidebar" aria-label="Sidebar">
@@ -39,6 +43,7 @@
     </div>
     <nav class="top-nav side-nav" aria-label="Workspace">
       <button data-tab="new" class="active" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-grid"/></svg>New note</button>
+      <button data-tab="record"><svg class="icon" aria-hidden="true"><use href="#icon-record"/></svg>Record<span id="rec-nav-dot" class="rec-nav-dot hidden" aria-hidden="true"></span></button>
       <button data-tab="history"><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg>History</button>
       <button data-tab="chat"><svg class="icon" aria-hidden="true"><use href="#icon-chat"/></svg>Chat</button>
       <button data-tab="settings"><svg class="icon" aria-hidden="true"><use href="#icon-sliders"/></svg>Settings</button>
@@ -78,6 +83,13 @@
       <span class="model-pill-chev" aria-hidden="true">▾</span>
     </button>
   </div>
+  <button id="rec-island" class="rec-island hidden" type="button" title="Open active lecture recording">
+    <span class="rec-island-dot" aria-hidden="true"></span>
+    <span class="rec-island-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="rec-island-tag">REC</span>
+    <span id="rec-island-timer" class="rec-island-timer">00:00</span>
+    <span id="rec-island-label" class="rec-island-label">Recording lecture</span>
+  </button>
   <div class="topbar-right">
     <button id="ws-options-btn" class="ghost options-btn" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-sliders"/></svg>Note options</button>
     <div class="date-pill"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg><span id="today"></span></div>
@@ -208,6 +220,189 @@
   <div id="approval" class="card hidden">
     <h2>Approve the format</h2>
     <div id="ap_slot"></div>
+  </div>
+</section>
+
+<!-- ===================== RECORD ===================== -->
+<section id="tab-record" class="tab" aria-labelledby="record-heading">
+  <div class="page-heading rec-page-head">
+    <div>
+      <h1 class="page-title" id="record-heading" tabindex="-1">Record Lecture</h1>
+      <p>Capture a meeting or browser window in the background — anything layered on top won't disrupt the recording.</p>
+    </div>
+  </div>
+
+  <div id="rec-active-card" class="card rec-live-card hidden">
+    <div class="rec-live-head">
+      <div class="rec-live-badge"><span class="rec-pulse" aria-hidden="true"></span>REC <span id="rec-timer">00:00</span></div>
+      <div class="rec-head-tools">
+        <div id="rec-countdown-pill" class="rec-audio-pill hidden"></div>
+        <div id="rec-audio-pill" class="rec-audio-pill">App audio isolated</div>
+      </div>
+    </div>
+    <div class="rec-live-target">
+      <strong id="rec-live-title">Recording…</strong>
+      <span id="rec-live-app" class="hint"></span>
+    </div>
+    <div id="rec-live-warn" class="rec-warn hidden" role="alert"></div>
+    <div class="rec-live-refs">
+      <span class="rec-armed-label">Reference slides / YouTube link <span id="rec-live-refs-count" class="hint"></span></span>
+      <div class="rec-live-ref-row">
+        <input id="rec-live-ref-url" type="url" placeholder="Paste YouTube or web link shared in class…">
+        <button id="rec-live-ref-add-url" class="ghost" type="button">Add link</button>
+        <button id="rec-live-ref-file-btn" class="ghost" type="button">Attach PDF/PPTX</button>
+        <input id="rec-live-ref-files" type="file" multiple hidden accept=".pdf,.pptx,.mp4,.mkv,.webm,.mov,.avi,.m4v,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus">
+      </div>
+    </div>
+    <div class="rec-live-actions">
+      <label class="rec-switch-row" for="rec-auto-notes">
+        <span>Auto-generate notes when stopped</span>
+        <span class="switch-chip-mini">
+          <input type="checkbox" id="rec-auto-notes" checked>
+          <span class="switch-track" aria-hidden="true"></span>
+        </span>
+      </label>
+      <button id="rec-stop-btn" class="primary rec-stop-btn" type="button">Stop &amp; Generate Notes</button>
+    </div>
+  </div>
+
+  <div id="rec-setup-grid" class="rec-studio">
+    <div class="rec-left-col">
+      <div class="card rec-picker-card">
+        <div class="rec-card-head">
+          <div>
+            <h2>Select window</h2>
+            <p class="hint">Meetings &amp; browsers are ranked first. Keep the window un-minimized behind other apps.</p>
+          </div>
+          <div class="rec-head-tools">
+            <span class="rec-scan-pill" title="Scanning open windows every 3 seconds"><span class="rec-scan-dot" aria-hidden="true"></span>Live</span>
+            <button id="rec-refresh-btn" class="ghost" type="button">Refresh</button>
+          </div>
+        </div>
+        <div id="rec-window-list" class="rec-window-list">
+          <p class="hint">Scanning open windows…</p>
+        </div>
+      </div>
+
+      <div class="card rec-saved-card">
+        <div class="rec-card-head rec-saved-head">
+          <div>
+            <h2>Saved recordings</h2>
+            <p class="hint">Local MP4 recordings in <code>data/recordings/</code>.</p>
+          </div>
+        </div>
+        <div id="rec-saved-list" class="rec-saved-list">
+          <p class="hint">Loading recordings…</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card rec-controls-card">
+      <h2>Recording setup</h2>
+      <div id="rec-armed-box" class="rec-armed-box">
+        <span class="rec-armed-label">Target window</span>
+        <strong id="rec-armed-title">Select a window on the left</strong>
+        <span id="rec-armed-meta" class="hint"></span>
+      </div>
+
+      <div class="rec-field">
+        <span>Capture mode</span>
+        <div id="rec-mode-pills" class="rec-seg-pills" role="radiogroup" aria-label="Capture mode">
+          <button type="button" class="rec-seg-btn active" data-mode="video">Video + Audio</button>
+          <button type="button" class="rec-seg-btn" data-mode="audio">Audio only</button>
+        </div>
+      </div>
+
+      <label class="rec-field">
+        <span>Title (optional)</span>
+        <input id="rec-title" type="text" placeholder="Auto-filled from window title">
+      </label>
+
+      <div class="rec-field">
+        <span>Reference slides, video or YouTube link (optional)</span>
+        <div id="rec-ref-drop" class="rec-ref-drop" tabindex="0" role="button" aria-label="Drop or select reference slides or media">
+          <span>Drop PDF / PPTX / video here, or <strong>browse</strong></span>
+          <input id="rec-ref-files" type="file" multiple hidden accept=".pdf,.pptx,.mp4,.mkv,.webm,.mov,.avi,.m4v,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus">
+        </div>
+        <input id="rec-ref-urls" type="text" placeholder="Paste YouTube or reference URL(s) (comma or space separated)">
+        <div id="rec-ref-chips" class="rec-ref-chips"></div>
+      </div>
+
+      <div class="rec-switch-list">
+        <label class="rec-switch-row" for="rec-mic">
+          <span>Include my microphone</span>
+          <span class="switch-chip-mini">
+            <input type="checkbox" id="rec-mic">
+            <span class="switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+        <label class="rec-switch-row" for="rec-auto-notes-pre">
+          <span>Auto-generate notes on stop</span>
+          <span class="switch-chip-mini">
+            <input type="checkbox" id="rec-auto-notes-pre" checked>
+            <span class="switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+      </div>
+
+      <details class="rec-more-opts">
+        <summary>More settings</summary>
+        <div class="rec-more-grid">
+          <div id="rec-video-only-opts" class="rec-video-only-opts">
+            <div class="rec-field">
+              <span>Frame rate</span>
+              <div id="rec-fps-pills" class="rec-fps-pills" role="radiogroup" aria-label="Frame rate">
+                <button type="button" class="rec-fps-btn" data-fps="15">15 fps<small>Slides</small></button>
+                <button type="button" class="rec-fps-btn active" data-fps="24">24 fps<small>Standard</small></button>
+                <button type="button" class="rec-fps-btn" data-fps="30">30 fps<small>Smooth</small></button>
+              </div>
+            </div>
+            <label class="rec-field">
+              <span>Max resolution</span>
+              <select id="rec-max-height">
+                <option value="0">Original window size</option>
+                <option value="1080" selected>1080p (Recommended)</option>
+                <option value="720">720p (Smaller file)</option>
+              </select>
+            </label>
+          </div>
+          <div class="rec-two-col">
+            <label class="rec-field">
+              <span>Audio source</span>
+              <select id="rec-audio-source">
+                <option value="app" selected>App audio only</option>
+                <option value="system">All system audio</option>
+                <option value="none">None (mute app)</option>
+              </select>
+            </label>
+            <label class="rec-field">
+              <span>Auto-stop timer</span>
+              <select id="rec-auto-stop">
+                <option value="0" selected>Off</option>
+                <option value="1800">30 minutes</option>
+                <option value="3600">1 hour</option>
+                <option value="5400">1.5 hours</option>
+                <option value="7200">2 hours</option>
+              </select>
+            </label>
+          </div>
+          <label id="rec-cursor-row" class="rec-switch-row" for="rec-cursor">
+            <span>Show mouse cursor</span>
+            <span class="switch-chip-mini">
+              <input type="checkbox" id="rec-cursor">
+              <span class="switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+          <button id="rec-test-notify" class="ghost rec-test-notify" type="button">Test Windows notification</button>
+        </div>
+      </details>
+
+      <div id="rec-msg" class="msg" role="status"></div>
+      <button id="rec-start-btn" class="primary rec-start-btn" type="button" disabled>
+        <svg class="icon" aria-hidden="true"><use href="#icon-record"/></svg>
+        Start background recording
+      </button>
+    </div>
   </div>
 </section>
 
@@ -374,6 +569,7 @@
       <select id="o_asr_model">
         <option value="parakeet-v3">Parakeet TDT 0.6B v3 (25 European languages, ~2.5 GB)</option>
         <option value="whisper-large-v3">Whisper Large v3 int8 (99+ languages, ~1.6 GB)</option>
+        <option value="malaysian-whisper-v3-turbo">Malaysian Whisper Large v3 Turbo (Malay / Manglish, ~1.6 GB)</option>
       </select>
       <label for="o_vision">Diagrams &amp; images</label>
       <select id="o_vision"><option value="cloud">Describe with the selected AI</option><option value="off">OCR only, no descriptions</option></select>
@@ -505,6 +701,6 @@
   </div>
 </div>
 </div>
-<script src="/static/app.js?v=41"></script>
+<script src="/static/app.js?v=47"></script>
 </body>
 </html>

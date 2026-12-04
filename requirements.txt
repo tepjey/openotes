@@ -20,3 +20,7 @@ nvidia-cuda-runtime-cu12
 nvidia-cufft-cu12
 nvidia-curand-cu12
 nh3
+windows-capture
+pyaudiowpatch
+transformers
+accelerate
