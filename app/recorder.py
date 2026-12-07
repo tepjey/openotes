@@ -313,7 +313,7 @@ class RecorderManager:
             (rec_dir / "stop.flag").write_text("1", encoding="utf-8")
             if proc is not None:
                 try:
-                    proc.wait(timeout=30)
+                    proc.wait(timeout=600)
                 except subprocess.TimeoutExpired:
                     proc.terminate()
                     proc.wait(timeout=5)

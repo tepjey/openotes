@@ -9,6 +9,8 @@ from typing import Callable
 
 import yt_dlp
 
+from . import config
+
 CREATE_NO_WINDOW = 0x08000000
 
 
@@ -44,7 +46,19 @@ def has_video_stream(path: Path) -> bool:
 
 # ---------------------------------------------------------------- YouTube
 def _ydl_opts(extra: dict | None = None) -> dict:
-    o = {"quiet": True, "no_warnings": True, "noprogress": True, "retries": 5}
+    o: dict = {
+        "quiet": True,
+        "no_warnings": True,
+        "noprogress": True,
+        "retries": 5,
+        "remote_components": {"ejs:github"},
+    }
+    browser = (config.load_settings().get("yt_cookies_browser") or "none").lower()
+    cookies_txt = config.DATA / "cookies.txt"
+    if browser == "file" and cookies_txt.is_file():
+        o["cookiefile"] = str(cookies_txt)
+    elif browser in ("edge", "chrome", "brave", "firefox"):
+        o["cookiesfrombrowser"] = (browser,)
     if extra:
         o.update(extra)
     return o

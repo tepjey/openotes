@@ -83,12 +83,14 @@ DEFAULTS = {
     "include_screenshots": True,
     "add_quiz": False,
     "delete_uploaded_media": False,      # remove local uploaded video/audio after notes finish
+    "yt_cookies_browser": "none",        # none | edge | chrome | brave | firefox | file
     "language": "English",
 }
 
 _lock = threading.Lock()
 EFFORT_LEVELS = {
     "openrouter_effort": ("default", "none", "minimal", "low", "medium", "high", "xhigh", "max"),
+    "yt_cookies_browser": ("none", "edge", "chrome", "brave", "firefox", "file"),
 }
 
 
@@ -128,6 +130,7 @@ def public_settings() -> dict:
     key = s.pop("openrouter_api_key", "")
     s["openrouter_key_set"] = bool(key)
     s["openrouter_key_hint"] = ("…" + key[-4:]) if key else ""
+    s["cookies_file_present"] = (DATA / "cookies.txt").is_file()
     return s
 
 

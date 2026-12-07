@@ -136,6 +136,9 @@ function fillSettingsForm() {
   $('#s_local_url').value = s.local_url || 'http://127.0.0.1:11434/v1';
   $('#s_local_model').value = s.local_model || 'gemma3:12b';
   $('#s_delete_media').checked = Boolean(s.delete_uploaded_media);
+  if ($('#s_yt_cookies')) $('#s_yt_cookies').value = s.yt_cookies_browser || 'none';
+  if ($('#s_cookies_hint')) $('#s_cookies_hint').textContent = s.cookies_file_present ? '(cookies.txt saved)' : '';
+  $('#s_clear_cookies')?.classList.toggle('hidden', !s.cookies_file_present);
   $('#s_keyhint').textContent = s.openrouter_key_set ? '(saved ' + s.openrouter_key_hint + ')' : '(not set)';
 }
 const DETAIL_HINTS = {
@@ -458,6 +461,7 @@ $('#s_save').onclick = async () => {
     openrouter_effort: $('#s_or_effort').value,
     local_url: $('#s_local_url').value.trim() || 'http://127.0.0.1:11434/v1',
     local_model: $('#s_local_model').value.trim() || 'gemma3:12b',
+    yt_cookies_browser: $('#s_yt_cookies')?.value || 'none',
     delete_uploaded_media: $('#s_delete_media').checked };
   const k = $('#s_key').value.trim(); if (k) body.openrouter_api_key = k;
   const button = $('#s_save'), msg = $('#s_msg');
@@ -482,6 +486,29 @@ $('#s_save').onclick = async () => {
     msg.className = 'msg'; msg.textContent = e.message;
   } finally { setBusy(button, false); }
 };
+$('#s_upload_cookies')?.addEventListener('click', () => $('#s_cookies_file')?.click());
+$('#s_cookies_file')?.addEventListener('change', async (e) => {
+  const f = e.target.files?.[0];
+  e.target.value = '';
+  if (!f) return;
+  const fd = new FormData();
+  fd.append('file', f);
+  try {
+    await api('/api/settings/cookies', { method: 'POST', body: fd });
+    await loadStatus(true);
+    fillSettingsForm();
+    const msg = $('#s_msg');
+    if (msg) { msg.className = 'msg ok'; msg.textContent = 'cookies.txt uploaded and selected.'; }
+  } catch (err) {
+    const msg = $('#s_msg');
+    if (msg) { msg.className = 'msg err'; msg.textContent = err.message; }
+  }
+});
+$('#s_clear_cookies')?.addEventListener('click', async () => {
+  await api('/api/settings/cookies', { method: 'DELETE' });
+  await loadStatus(true);
+  fillSettingsForm();
+});
 $('#s_refresh').onclick = async () => {
   const button = $('#s_refresh'), msg = $('#s_checkmsg');
   setBusy(button, true);

@@ -171,6 +171,28 @@ async def post_settings(request: Request):
     return config.public_settings()
 
 
+@app.post("/api/settings/cookies")
+async def upload_cookies(file: UploadFile = File(...)):
+    raw = await file.read(2 * 1024 * 1024)
+    if not raw:
+        raise HTTPException(400, "Empty cookies file.")
+    (config.DATA / "cookies.txt").write_bytes(raw)
+    config.save_settings({"yt_cookies_browser": "file"})
+    _status_cache["v"] = None
+    return config.public_settings()
+
+
+@app.delete("/api/settings/cookies")
+def delete_cookies():
+    p = config.DATA / "cookies.txt"
+    if p.exists():
+        p.unlink()
+    if config.load_settings().get("yt_cookies_browser") == "file":
+        config.save_settings({"yt_cookies_browser": "none"})
+    _status_cache["v"] = None
+    return config.public_settings()
+
+
 @app.get("/api/openrouter/models")
 def or_models():
     try:
