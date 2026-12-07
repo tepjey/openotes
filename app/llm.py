@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import base64
+import contextlib
+import contextvars
 import mimetypes
 import time
 from pathlib import Path
@@ -9,6 +11,43 @@ from pathlib import Path
 import httpx
 
 from . import config
+
+_usage_var: contextvars.ContextVar[dict | None] = contextvars.ContextVar("openotes_llm_usage", default=None)
+
+
+@contextlib.contextmanager
+def track_usage():
+    """Accumulate token and cost usage across all llm.complete() calls in this context."""
+    acc = {
+        "provider": "",
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "cost_usd": 0.0,
+        "calls": 0,
+    }
+    token = _usage_var.set(acc)
+    try:
+        yield acc
+    finally:
+        _usage_var.reset(token)
+
+
+def _record_usage(provider: str, data: dict) -> None:
+    acc = _usage_var.get()
+    if acc is None:
+        return
+    u = data.get("usage") or {}
+    pt = int(u.get("prompt_tokens") or 0)
+    ct = int(u.get("completion_tokens") or 0)
+    tt = int(u.get("total_tokens") or (pt + ct))
+    cost = float(u.get("cost") or 0.0)
+    acc["provider"] = provider
+    acc["prompt_tokens"] += pt
+    acc["completion_tokens"] += ct
+    acc["total_tokens"] += tt
+    acc["cost_usd"] = round(acc["cost_usd"] + cost, 8)
+    acc["calls"] += 1
 
 
 class LLMError(RuntimeError):
@@ -29,6 +68,7 @@ def openrouter_complete(system: str, prompt: str, images: list[Path], model: str
     for p in images:
         content.append({"type": "image_url", "image_url": {"url": _data_url(p)}})
     body = {"model": model, "temperature": 0.3, "max_tokens": 32000,
+            "usage": {"include": True},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}]}
     if effort != "default":
         body["reasoning"] = {"effort": effort}
@@ -51,6 +91,7 @@ def openrouter_complete(system: str, prompt: str, images: list[Path], model: str
         if r.status_code != 200:
             raise LLMError(f"OpenRouter error {r.status_code}: {r.text[:400]}")
         data = r.json()
+        _record_usage("openrouter", data)
         try:
             return data["choices"][0]["message"]["content"].strip()
         except (KeyError, IndexError):
@@ -92,6 +133,7 @@ def local_complete(system: str, prompt: str, images: list[Path], model: str, bas
     if r.status_code != 200:
         raise LLMError(f"Local AI error {r.status_code}: {r.text[:400]}")
     data = r.json()
+    _record_usage("local", data)
     try:
         return data["choices"][0]["message"]["content"].strip()
     except (KeyError, IndexError):

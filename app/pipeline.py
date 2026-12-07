@@ -342,71 +342,95 @@ def _resolve_output(ctx: dict, st: dict) -> tuple[str, str, bool]:
 
 
 # ---------------------------------------------------------------- entry points
+def _log_usage(ctl, usage: dict) -> None:
+    if not usage or not usage.get("calls"):
+        return
+    tot = usage.get("total_tokens", 0)
+    cost = usage.get("cost_usd", 0.0)
+    if usage.get("provider") == "openrouter":
+        cost_str = f"${cost:.4f}" if cost < 0.1 else f"${cost:.2f}"
+        ctl.log(f"Usage: {tot:,} tokens · {cost_str} ({usage['calls']} calls)")
+    else:
+        ctl.log(f"Usage: {tot:,} tokens · Local AI ({usage['calls']} calls)")
+
+
 def run_job(jd: Path, req: dict, st: dict, ctl) -> dict:
-    ctl.stage("Reading sources", 5)
-    ctx = {"title": req.get("title") or "", "sources": [], "decks": []}
-    items = [{"url": u} for u in req.get("urls", [])] + \
-            [dict(f) for f in req.get("files", []) if f["kind"] in ("video", "audio")]
-    decks = [f for f in req.get("files", []) if f["kind"] == "slides"]
-    if not items and not decks:
-        raise RuntimeError("Nothing to process: add a video link, a media file, or slides.")
+    with llm.track_usage() as usage:
+        ctl.stage("Reading sources", 5)
+        ctx = {"title": req.get("title") or "", "sources": [], "decks": []}
+        items = [{"url": u} for u in req.get("urls", [])] + \
+                [dict(f) for f in req.get("files", []) if f["kind"] in ("video", "audio")]
+        decks = [f for f in req.get("files", []) if f["kind"] == "slides"]
+        if not items and not decks:
+            raise RuntimeError("Nothing to process: add a video link, a media file, or slides.")
 
-    n_work = len(items) + len(decks)
-    done = 0
-    for k, it in enumerate(items):
-        ctl.stage(f"Video {k + 1}/{len(items)}", 5 + 60 * done / n_work)
-        ctx["sources"].append(_process_media(k, it, jd, st, ctl))
-        done += 1
-        ctl.check()
-    for k, d in enumerate(decks):
-        ctl.stage(f"Slides {k + 1}/{len(decks)}", 5 + 60 * done / n_work)
-        ctx["decks"].append(_process_deck(k, d, jd, st, ctl))
-        done += 1
-        ctl.check()
+        n_work = len(items) + len(decks)
+        done = 0
+        for k, it in enumerate(items):
+            ctl.stage(f"Video {k + 1}/{len(items)}", 5 + 60 * done / n_work)
+            ctx["sources"].append(_process_media(k, it, jd, st, ctl))
+            done += 1
+            ctl.check()
+        for k, d in enumerate(decks):
+            ctl.stage(f"Slides {k + 1}/{len(decks)}", 5 + 60 * done / n_work)
+            ctx["decks"].append(_process_deck(k, d, jd, st, ctl))
+            done += 1
+            ctl.check()
 
-    if not ctx["title"]:
-        ctx["title"] = (ctx["sources"][0]["name"] if ctx["sources"] else
-                        Path(decks[0]["name"]).stem) + (" (+more)" if n_work > 1 else "")
+        if not ctx["title"]:
+            ctx["title"] = (ctx["sources"][0]["name"] if ctx["sources"] else
+                            Path(decks[0]["name"]).stem) + (" (+more)" if n_work > 1 else "")
 
-    ctl.stage("Describing figures", 68)
-    _describe_visuals(ctx, jd, st, ctl)
-    ctl.stage("Choosing the format", 72)
-    rec = ctx["recommendation"] = _recommend(ctx, jd, st, ctl)
-    (jd / "context.json").write_text(json.dumps(ctx, ensure_ascii=False, indent=1), encoding="utf-8")
+        ctl.stage("Describing figures", 68)
+        _describe_visuals(ctx, jd, st, ctl)
+        ctl.stage("Choosing the format", 72)
+        rec = ctx["recommendation"] = _recommend(ctx, jd, st, ctl)
+        (jd / "context.json").write_text(json.dumps(ctx, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    mode = st.get("output_mode")
-    if mode not in prompts.MODES:                  # "auto": use the AI-chosen format directly without pausing
-        ctl.log(f"Format chosen: {prompts.MODES[rec['mode']][0]}")
-        st = {**st, "output_mode": rec["mode"]}
-    elif rec["mode"] != mode:
-        ctl.log(f"Format chosen: {prompts.MODES[mode][0]}")
-        ctl.log(f"Note: the AI would have chosen {prompts.MODES[rec['mode']][0]}"
-                + (f" ({rec['reason']})" if rec["reason"] else "") + ".")
-    else:
-        ctl.log(f"Format chosen: {prompts.MODES[mode][0]}")
+        mode = st.get("output_mode")
+        if mode not in prompts.MODES:                  # "auto": use the AI-chosen format directly without pausing
+            ctl.log(f"Format chosen: {prompts.MODES[rec['mode']][0]}")
+            st = {**st, "output_mode": rec["mode"]}
+        elif rec["mode"] != mode:
+            ctl.log(f"Format chosen: {prompts.MODES[mode][0]}")
+            ctl.log(f"Note: the AI would have chosen {prompts.MODES[rec['mode']][0]}"
+                    + (f" ({rec['reason']})" if rec["reason"] else "") + ".")
+        else:
+            ctl.log(f"Format chosen: {prompts.MODES[mode][0]}")
 
-    style = st.get("note_style")
-    if style not in prompts.STYLES:
-        picked_style = rec.get("style", "outline")
-        ctl.log(f"Style chosen: {prompts.STYLES.get(picked_style, ('Outline',))[0]}")
-        st = {**st, "note_style": picked_style}
-    else:
-        ctl.log(f"Style chosen: {prompts.STYLES[style][0]}")
-    return _notes_and_export(jd, ctx, st, ctl)
+        style = st.get("note_style")
+        if style not in prompts.STYLES:
+            picked_style = rec.get("style", "outline")
+            ctl.log(f"Style chosen: {prompts.STYLES.get(picked_style, ('Outline',))[0]}")
+            st = {**st, "note_style": picked_style}
+        else:
+            ctl.log(f"Style chosen: {prompts.STYLES[style][0]}")
+        res = _notes_and_export(jd, ctx, st, ctl)
+    res["usage"] = usage
+    _log_usage(ctl, usage)
+    return res
 
 
 def write_notes(jd: Path, st: dict, ctl) -> dict:
     """Approved format for an extracted job: write the document from the cached context."""
-    ctx = json.loads((jd / "context.json").read_text(encoding="utf-8"))
-    return _notes_and_export(jd, ctx, st, ctl)
+    with llm.track_usage() as usage:
+        ctx = json.loads((jd / "context.json").read_text(encoding="utf-8"))
+        res = _notes_and_export(jd, ctx, st, ctl)
+    res["usage"] = usage
+    _log_usage(ctl, usage)
+    return res
 
 
 def regenerate(jd: Path, st: dict, ctl, title: str | None = None) -> dict:
-    ctx = json.loads((jd / "context.json").read_text(encoding="utf-8"))
-    if title:
-        ctx["title"] = title
-    ctl.log("Re-using cached transcripts, OCR and figure descriptions.")
-    return _notes_and_export(jd, ctx, st, ctl)
+    with llm.track_usage() as usage:
+        ctx = json.loads((jd / "context.json").read_text(encoding="utf-8"))
+        if title:
+            ctx["title"] = title
+        ctl.log("Re-using cached transcripts, OCR and figure descriptions.")
+        res = _notes_and_export(jd, ctx, st, ctl)
+    res["usage"] = usage
+    _log_usage(ctl, usage)
+    return res
 
 
 def _cleanup_uploaded_media(ctx: dict, jd: Path, ctl) -> None:

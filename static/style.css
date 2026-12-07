@@ -1111,3 +1111,9 @@ button.primary:disabled{opacity:.42;cursor:not-allowed;box-shadow:none;filter:sa
 .rec-live-ref-row input{flex:1;min-width:180px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--glass);color:var(--ink);font:inherit;font-size:12.5px}
 .rec-live-ref-row button{padding:6px 12px;font-size:12px;min-height:32px}
 .rec-preview-wrap audio{width:100%;margin-top:2px}
+
+/* Usage / credit pills */
+#aj_done{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.usage-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;border:1px solid var(--line);background:var(--glass-inset);color:var(--muted);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.viewer-usage-row{margin:4px 0 10px}
+.chat-usage{margin-top:6px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}

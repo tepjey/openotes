@@ -15,6 +15,24 @@ const el = (tag, props = {}, ...kids) => {
   kids.forEach(k => e.append(k));
   return e;
 };
+function fmtUsage(u) {
+  if (!u || !u.calls) return null;
+  const cost = Number(u.cost_usd || 0);
+  const costStr = u.provider === 'openrouter'
+    ? (cost > 0 && cost < 0.0001 ? '<$0.0001' : cost < 0.1 ? `$${cost.toFixed(4)}` : `$${cost.toFixed(2)}`)
+    : '$0.00 · Local';
+  const tot = Number(u.total_tokens || 0);
+  const tokStr = tot >= 1000 ? `${(tot / 1000).toFixed(1)}k tokens` : `${tot} tokens`;
+  const tip = `${Number(u.prompt_tokens || 0).toLocaleString()} in · ${Number(u.completion_tokens || 0).toLocaleString()} out · ${u.calls} AI call${u.calls > 1 ? 's' : ''}`;
+  return { text: `${costStr} · ${tokStr}`, tip };
+}
+
+function usagePill(u) {
+  const info = fmtUsage(u);
+  if (!info) return null;
+  return el('span', { className: 'usage-pill', textContent: info.text, title: info.tip });
+}
+
 function setBusy(button, busy) {
   button.disabled = busy;
   if (busy) button.setAttribute('aria-busy', 'true');
@@ -960,6 +978,7 @@ function watchJob(id, title) {
   const logBox = aj.querySelector('details.opts');
   if (logBox) logBox.open = false;
   $('#aj_done').classList.add('hidden');
+  $('#aj_usage')?.classList.add('hidden');
   $('#approval').classList.add('hidden'); $('#ap_slot').replaceChildren();
   $('#aj_title').textContent = title || 'Working…'; $('#aj_log').textContent = ''; setProgress(0);
   const ajFmt = $('#aj_format'); if (ajFmt) { ajFmt.textContent = ''; ajFmt.dataset.fmt = ''; ajFmt.dataset.style = ''; ajFmt.classList.add('hidden'); }
@@ -1028,6 +1047,13 @@ async function poll() {
     loadNoteJobs().catch(() => {});
     loadSavedRecordings().catch(() => {});
     if (j.status === 'done') {
+      const uInfo = fmtUsage(j.usage);
+      const uEl = $('#aj_usage');
+      if (uEl && uInfo) {
+        uEl.textContent = uInfo.text;
+        uEl.title = uInfo.tip;
+        uEl.classList.remove('hidden');
+      }
       $('#aj_done').classList.remove('hidden');
       $('#aj_view').onclick = () => { showTab('history'); openJob(j.id); };
       showTab('history');
@@ -1204,6 +1230,8 @@ async function openJob(id) {
   }
   if (request !== viewRequest) return;
   v.replaceChildren(el('h2', { textContent: j.title }));
+  const uPill = usagePill(j.usage);
+  if (uPill) v.append(el('div', { className: 'viewer-usage-row' }, uPill));
   const act = el('div', { className: 'actions' });
   if (j.status === 'done') {
     j.outputs.forEach(f => act.append(el('a', { className: 'ghost', href: `/api/jobs/${id}/download/${f}`, textContent: 'Download ' + ({ md: 'Markdown', pdf: 'PDF', docx: 'Word' })[f] })));
@@ -1223,6 +1251,7 @@ async function openJob(id) {
         v.replaceChildren(el('p', { className: 'hint', textContent: 'Deleted.' }));
       }
       loadHistory();
+      loadSavedRecordings().catch(() => {});
     } catch (e) { alert(e.message); }
   } }));
   v.append(act);
@@ -1483,13 +1512,17 @@ function markChatSelection() {
   });
 }
 
-function appendChatMessage(who, text, html) {
+function appendChatMessage(who, text, html, usage = null) {
   const content = el('div', { className: 'chat-content' });
   if (who === 'assistant' && html != null) content.innerHTML = html;
   else content.textContent = text;
-  const message = el('div', { className: `chat-message ${who}` },
+  const kids = [
     el('strong', { className: 'chat-author', textContent: who === 'user' ? 'You' : 'Study assistant' }),
-    content);
+    content,
+  ];
+  const uInfo = who === 'assistant' ? fmtUsage(usage) : null;
+  if (uInfo) kids.push(el('div', { className: 'chat-usage', textContent: uInfo.text, title: uInfo.tip }));
+  const message = el('div', { className: `chat-message ${who}` }, ...kids);
   chatLog.append(message);
   return message;
 }
@@ -1521,7 +1554,7 @@ function showChatThread() {
   chatLog.replaceChildren();
   for (const turn of thread?.turns || []) {
     appendChatMessage('user', turn.question);
-    appendChatMessage('assistant', turn.answer, turn.html);
+    appendChatMessage('assistant', turn.answer, turn.html, turn.usage);
   }
   if (thread?.pending) appendChatMessage('user', thread.pending);
   chatInput.value = thread?.draft || '';
@@ -1573,12 +1606,12 @@ $('#chat-form').onsubmit = async event => {
 
   try {
     const history = thread.turns.slice(-8).map(turn => ({ question: turn.question, answer: [...turn.answer].slice(0, 12000).join('') }));
-    const { answer, html } = await post(`/api/jobs/${encodeURIComponent(id)}/chat`, { question, history });
-    thread.turns.push({ question, answer, html });
+    const { answer, html, usage } = await post(`/api/jobs/${encodeURIComponent(id)}/chat`, { question, history });
+    thread.turns.push({ question, answer, html, usage });
     thread.dirty = true;
     if (showing()) {
       const atEnd = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 24;
-      appendChatMessage('assistant', answer, html);
+      appendChatMessage('assistant', answer, html, usage);
       if (atEnd) transcript.scrollTop = transcript.scrollHeight;
     }
     await saveChatThread(id, thread);

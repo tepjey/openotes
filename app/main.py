@@ -424,14 +424,15 @@ def chat_with_note(jid: str, body: NoteChat):
     if settings["provider"] == "openrouter" and not settings["openrouter_api_key"]:
         raise HTTPException(409, "Add an OpenRouter API key in Settings first.")
     try:
-        answer = llm.complete(settings, system, prompt, None, job.dir, "chat").strip()
+        with llm.track_usage() as usage:
+            answer = llm.complete(settings, system, prompt, None, job.dir, "chat").strip()
     except subprocess.TimeoutExpired:
         raise HTTPException(504, "The AI took too long to reply. Try again.")
     except (llm.LLMError, OSError, ValueError, AttributeError):
         raise HTTPException(502, "The AI could not reply. Check the provider and model in Settings, then try again.")
     if not answer:
         raise HTTPException(502, "The AI returned an empty reply. Try again.")
-    return {"answer": answer, "html": export.md_to_html(answer, standalone=False)}
+    return {"answer": answer, "html": export.md_to_html(answer, standalone=False), "usage": usage}
 
 
 @app.get("/api/jobs/{jid}/media/{k}")
