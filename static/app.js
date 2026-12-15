@@ -229,6 +229,8 @@ function fillOptionForm() {
   $('#o_provider').value = s.provider; syncModelField();
   $('#o_detail').value = s.detail; syncDetailHint();
   $('#o_transcript').value = s.transcript_mode; $('#o_asr_model').value = s.asr_model || 'parakeet-v3'; $('#o_vision').value = s.vision_backend;
+  if ($('#o_asr_lang')) $('#o_asr_lang').value = s.asr_language || 'auto';
+  if ($('#o_diarize')) $('#o_diarize').checked = s.diarize !== false;
   syncLanguageOptions(s.language);
   $('#o_mode').value = s.output_mode || 'auto'; $('#o_style').value = s.note_style || 'auto'; $('#o_ts').checked = s.timestamps !== false;
   $('#o_analyze').checked = s.analyze_visuals; $('#o_shots').checked = s.include_screenshots; $('#o_quiz').checked = s.add_quiz;
@@ -324,7 +326,13 @@ function updateLaunchSummary() {
   const styleVal = $('#o_style')?.value || 'auto';
   const style = styleVal === 'auto' ? 'Auto style' : (STYLE_LABELS[styleVal] || 'Outline');
   const fmts = [...$$('.o_fmt').filter(c => c.checked && c.value !== 'md').map(c => c.value.toUpperCase()), 'MD'];
-  elSum.textContent = `${prov} · ${stt} · ${detail} · ${mode} · ${style} · ${fmts.join(' + ')}`;
+  elSum.textContent = modeVal === 'transcribe_only'
+    ? `${stt} · Transcribe only · ${fmts.join(' + ')}`
+    : `${prov} · ${stt} · ${detail} · ${mode} · ${style} · ${fmts.join(' + ')}`;
+  const startBtn = $('#start');
+  if (startBtn && startBtn.firstChild?.nodeType === Node.TEXT_NODE) {
+    startBtn.firstChild.textContent = modeVal === 'transcribe_only' ? 'Transcribe ' : 'Generate notes ';
+  }
 }
 const VIZ_FORMATS = [
   { id: 'auto', label: 'Auto', sample: '[00:12] AI inspects recording & picks best format automatically' },
@@ -333,6 +341,7 @@ const VIZ_FORMATS = [
   { id: 'meeting_minutes', label: 'Meeting minutes', sample: '[00:12] Attendees, decisions made & owner/due-date actions' },
   { id: 'instructions_assignments', label: 'Instructions', sample: '[00:12] Exact deliverables, rubric rules & submission deadline' },
   { id: 'workshop_walkthrough', label: 'Workshop', sample: '[00:12] Step-by-step commands, settings & pitfalls' },
+  { id: 'transcribe_only', label: 'Transcribe only', sample: '[00:12] Speaker 1: Verbatim transcript with auto-detected speakers' },
 ];
 const VIZ_STYLE_MOCKUPS = {
   auto: `<div class="viz-callout"><strong>Auto Style:</strong> AI matches the layout to your input (e.g. <em>Charting</em> for comparisons, <em>Cornell</em> for lectures, <em>Outline</em> for structured talks).</div>
@@ -456,7 +465,7 @@ $('#o_detail')?.addEventListener('change', syncDetailHint);
 $('#o_asr_model')?.addEventListener('change', () => syncLanguageOptions());
 $('#o_model')?.addEventListener('change', syncModelHint);
 $('#o_model')?.addEventListener('input', syncModelHint);
-['#o_provider', '#o_model', '#o_detail', '#o_transcript', '#o_asr_model', '#o_mode', '#o_quiz'].forEach(id =>
+['#o_provider', '#o_model', '#o_detail', '#o_transcript', '#o_asr_model', '#o_asr_lang', '#o_mode', '#o_quiz', '#o_diarize'].forEach(id =>
   $(id)?.addEventListener('change', () => { syncPresetButtons(); updateLaunchSummary(); })
 );
 $$('.o_fmt').forEach(c => c.addEventListener('change', updateLaunchSummary));
@@ -937,7 +946,8 @@ function renderFiles() {
 function readOptions() {
   const p = $('#o_provider').value, m = $('#o_model').value.trim();
   const o = { provider: p, detail: $('#o_detail').value, language: $('#o_language').value.trim() || 'English',
-    transcript_mode: $('#o_transcript').value, asr_model: $('#o_asr_model').value, vision_backend: $('#o_vision').value, analyze_visuals: $('#o_analyze').checked,
+    transcript_mode: $('#o_transcript').value, asr_model: $('#o_asr_model').value, asr_language: $('#o_asr_lang')?.value || 'auto',
+    diarize: $('#o_diarize')?.checked ?? true, vision_backend: $('#o_vision').value, analyze_visuals: $('#o_analyze').checked,
     include_screenshots: $('#o_shots').checked, add_quiz: $('#o_quiz').checked,
     output_mode: $('#o_mode').value, note_style: $('#o_style')?.value || 'auto', timestamps: $('#o_ts').checked,
     formats: $$('.o_fmt').filter(c => c.checked && c.value !== 'md').map(c => c.value) };
@@ -1074,7 +1084,7 @@ $('#aj_cancel').onclick = async () => {
 
 /* ---------------- format approval ---------------- */
 const MODE_LABELS = { lecture_notes: 'Lecture notes', lecture_summary: 'Lecture summary', meeting_minutes: 'Meeting minutes',
-  instructions_assignments: 'Instructions & assignments', workshop_walkthrough: 'Workshop & walkthrough' };
+  instructions_assignments: 'Instructions & assignments', workshop_walkthrough: 'Workshop & walkthrough', transcribe_only: 'Transcribe only' };
 const STYLE_LABELS = { cornell: 'Cornell', outline: 'Outline', mapping: 'Mapping / Mind Map', charting: 'Charting',
   sentence: 'Sentence', zettelkasten: 'Zettelkasten', boxing: 'Boxing', flow: 'Flow Notes',
   qec: 'Q/E/C', evergreen: 'Evergreen Notes', para: 'PARA' };
@@ -1234,7 +1244,7 @@ async function openJob(id) {
   if (uPill) v.append(el('div', { className: 'viewer-usage-row' }, uPill));
   const act = el('div', { className: 'actions' });
   if (j.status === 'done') {
-    j.outputs.forEach(f => act.append(el('a', { className: 'ghost', href: `/api/jobs/${id}/download/${f}`, textContent: 'Download ' + ({ md: 'Markdown', pdf: 'PDF', docx: 'Word' })[f] })));
+    j.outputs.forEach(f => act.append(el('a', { className: 'ghost', href: `/api/jobs/${id}/download/${f}`, textContent: 'Download ' + ({ md: 'Markdown', pdf: 'PDF', docx: 'Word', txt: 'Text (.txt)' })[f] })));
     act.append(el('button', { className: 'ghost', textContent: 'Open folder', onclick: () => post(`/api/jobs/${id}/open-folder`) }));
     act.append(el('button', { className: 'ghost', textContent: 'Regenerate…', onclick: () => $('#regen')?.classList.toggle('hidden') }));
   }

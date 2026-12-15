@@ -48,7 +48,9 @@ def _process_media(k: int, item: dict, jd: Path, st: dict, ctl) -> dict:
 
     blocks, source = None, ""
     mode = st["transcript_mode"]
-    if url and mode in ("captions", "auto"):
+    transcribe_only = st.get("output_mode") == "transcribe_only"
+    want_diarize = transcribe_only and bool(st.get("diarize", True))
+    if url and (mode == "captions" or (mode == "auto" and not want_diarize)):
         ctl.log("Fetching video captions…")
         caps = media.fetch_captions(url, vdir / "cap")
         if caps:
@@ -57,7 +59,7 @@ def _process_media(k: int, item: dict, jd: Path, st: dict, ctl) -> dict:
             ctl.log("No captions available; using Parakeet speech-to-text instead.")
     ctl.check()
 
-    analyse = bool(st.get("analyze_visuals", True))
+    analyse = False if transcribe_only else bool(st.get("analyze_visuals", True))
     med = None
     if blocks is None or analyse:
         if url:
@@ -77,7 +79,17 @@ def _process_media(k: int, item: dict, jd: Path, st: dict, ctl) -> dict:
         wav = vdir / "audio.wav"
         try:
             media.to_wav16k(med, wav)
-            segs = asr.transcribe(wav, ctl.log, model_key=asr_key)
+            segs = asr.transcribe(wav, ctl.log, model_key=asr_key, asr_language=st.get("asr_language", "auto"))
+            if segs and want_diarize:
+                ctl.log("Detecting speakers…")
+                try:
+                    sp_segs = asr.diarize(wav, ctl.log)
+                    if sp_segs:
+                        segs = asr.assign_speakers(segs, sp_segs)
+                        n_spk = len({s.get("speaker") for s in segs if s.get("speaker")})
+                        ctl.log(f"Detected {n_spk} speaker(s)")
+                except Exception as exc:       # noqa: BLE001
+                    ctl.log(f"Speaker detection skipped ({exc})")
             blocks = asr.group_segments(segs)
             source = f"{label} ({asr.provider_name().replace('ExecutionProvider', '')})"
         except RuntimeError as exc:
@@ -272,15 +284,18 @@ def _resolve_figures(md: str, jd: Path) -> str:
     return re.sub(r"!\[([^\]]*)\]\(img:([A-Za-z0-9_]+)\)", repl, md)
 
 
-def _export(md: str, jd: Path, st: dict, title: str, ctl) -> list[str]:
+def _export(md: str, jd: Path, st: dict, title: str, ctl, txt: str | None = None) -> list[str]:
     outs = []
-    for stale in ("notes.pdf", "notes.docx"):         # never leave files from an older version behind
+    for stale in ("notes.pdf", "notes.docx", "notes.txt"):   # never leave files from an older version behind
         (jd / stale).unlink(missing_ok=True)
     (jd / "notes.md").write_text(md, encoding="utf-8")
     outs.append("md")
     for fmt in st["formats"]:
         try:
-            if fmt == "pdf":
+            if fmt == "txt":
+                (jd / "notes.txt").write_text(txt if txt is not None else md, encoding="utf-8")
+                outs.append("txt")
+            elif fmt == "pdf":
                 ctl.log("Exporting PDF…")
                 export.to_pdf(md, jd, jd / "notes.pdf", title)
                 outs.append("pdf")
@@ -291,6 +306,32 @@ def _export(md: str, jd: Path, st: dict, title: str, ctl) -> list[str]:
         except Exception as e:                       # noqa: BLE001
             ctl.log(f"  {fmt} export failed: {e}")
     return outs
+
+
+def _format_transcript(ctx: dict, timestamps: bool) -> tuple[str, str]:
+    """Format verbatim speaker-labeled transcript as Markdown and plain text."""
+    md_lines = [f"# {ctx['title']}", ""]
+    txt_lines = [ctx["title"], "=" * len(ctx["title"]), ""]
+    multi = len(ctx.get("sources", [])) > 1
+    for s in ctx.get("sources", []):
+        dur = media.fmt_time(s.get("duration", 0))
+        src = s.get("transcript_source", "Speech-to-text")
+        if multi:
+            md_lines.extend([f"## {s['name']}", ""])
+            txt_lines.extend([s["name"], "-" * len(s["name"])])
+        meta = f"Source: {s['name']} ({dur}) · {src}"
+        md_lines.extend([f"*{meta}*", ""])
+        txt_lines.extend([meta, ""])
+        for b in s.get("blocks", []):
+            ts = f"[{media.fmt_time(b['start'])}]" if timestamps else ""
+            spk = b.get("speaker") or ""
+            prefix_md = " ".join(p for p in (ts, f"**{spk}:**" if spk else "") if p)
+            prefix_txt = " ".join(p for p in (ts, f"{spk}:" if spk else "") if p)
+            md_lines.append(f"{prefix_md} {b['text']}".strip() if prefix_md else b["text"])
+            md_lines.append("")
+            txt_lines.append(f"{prefix_txt} {b['text']}".strip() if prefix_txt else b["text"])
+        txt_lines.append("")
+    return "\n".join(md_lines).rstrip() + "\n", "\n".join(txt_lines).rstrip() + "\n"
 
 
 # ---------------------------------------------------------------- format choice
@@ -333,7 +374,8 @@ def _resolve_output(ctx: dict, st: dict) -> tuple[str, str, bool]:
     """Format and style chosen now (auto / regenerate) win; otherwise the ones saved with this job."""
     saved = ctx.get("output") or {}
     mode = st.get("output_mode")
-    mode = mode if mode in prompts.MODES else saved.get("mode", "lecture_notes")
+    valid_modes = set(prompts.MODES) | {"transcribe_only"}
+    mode = mode if mode in valid_modes else saved.get("mode", "lecture_notes")
     style = st.get("note_style")
     style = style if style in prompts.STYLES else saved.get("style", "outline")
     timestamps = st.get("timestamps")
@@ -380,6 +422,18 @@ def run_job(jd: Path, req: dict, st: dict, ctl) -> dict:
         if not ctx["title"]:
             ctx["title"] = (ctx["sources"][0]["name"] if ctx["sources"] else
                             Path(decks[0]["name"]).stem) + (" (+more)" if n_work > 1 else "")
+
+        if st.get("output_mode") == "transcribe_only":
+            ctx["recommendation"] = {
+                "mode": "transcribe_only",
+                "style": "outline",
+                "reason": "Verbatim transcript with automatic speaker detection",
+            }
+            (jd / "context.json").write_text(json.dumps(ctx, ensure_ascii=False, indent=1), encoding="utf-8")
+            ctl.log("Format chosen: Transcribe only")
+            res = _notes_and_export(jd, ctx, st, ctl)
+            res["usage"] = usage
+            return res
 
         ctl.stage("Describing figures", 68)
         _describe_visuals(ctx, jd, st, ctl)
@@ -458,11 +512,17 @@ def _notes_and_export(jd: Path, ctx: dict, st: dict, ctl) -> dict:
     mode, style, timestamps = _resolve_output(ctx, st)
     ctx["output"] = {"mode": mode, "style": style, "timestamps": timestamps}
     (jd / "context.json").write_text(json.dumps(ctx, ensure_ascii=False, indent=1), encoding="utf-8")
-    ctl.stage(f"Writing {prompts.MODES[mode][0].lower()}", 78)
-    md = _write_notes(ctx, jd, st, ctl, mode, timestamps, style=style)
-    md = _resolve_figures(md, jd)
-    ctl.stage("Exporting", 94)
-    outs = _export(md, jd, st, ctx["title"], ctl)
+    if mode == "transcribe_only":
+        ctl.stage("Formatting transcript", 78)
+        md, txt = _format_transcript(ctx, timestamps)
+        ctl.stage("Exporting", 94)
+        outs = _export(md, jd, st, ctx["title"], ctl, txt=txt)
+    else:
+        ctl.stage(f"Writing {prompts.MODES[mode][0].lower()}", 78)
+        md = _write_notes(ctx, jd, st, ctl, mode, timestamps, style=style)
+        md = _resolve_figures(md, jd)
+        ctl.stage("Exporting", 94)
+        outs = _export(md, jd, st, ctx["title"], ctl)
     if st.get("delete_uploaded_media"):
         _cleanup_uploaded_media(ctx, jd, ctl)
     ctl.stage("Done", 100)

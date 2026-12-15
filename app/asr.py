@@ -9,7 +9,7 @@ from typing import Callable
 
 import numpy as np
 
-from .config import ASR_MODELS
+from .config import ASR_MODELS, DIARIZATION_MODELS
 from .gpu_setup import setup_cuda_dlls
 
 _lock = threading.Lock()
@@ -17,6 +17,7 @@ _model = None
 _loaded_key: str | None = None
 _vad = None
 _provider = "unloaded"
+_diarizer = None
 
 
 def _spec(model_key: str) -> dict:
@@ -125,7 +126,12 @@ def _read_wav_float32(wav: Path) -> tuple[np.ndarray, int]:
     return audio, sr
 
 
-def transcribe(wav: Path, log: Callable[[str], None], model_key: str = "parakeet-v3") -> list[dict]:
+def transcribe(
+    wav: Path,
+    log: Callable[[str], None],
+    model_key: str = "parakeet-v3",
+    asr_language: str = "auto",
+) -> list[dict]:
     """Return [{'start','end','text'}] speech segments."""
     with _lock:
         _load(log, model_key)
@@ -134,10 +140,15 @@ def transcribe(wav: Path, log: Callable[[str], None], model_key: str = "parakeet
             audio, sr = _read_wav_float32(wav)
             if len(audio) == 0:
                 return []
+            gen_kwargs: dict[str, str] = {"task": "transcribe"}
+            if asr_language == "en":
+                gen_kwargs["language"] = "en"
+            elif asr_language in ("ms", "ms-en"):
+                gen_kwargs["language"] = "ms"
             res = _model(
                 {"array": audio, "sampling_rate": sr},
                 return_timestamps=True,
-                generate_kwargs={"language": "ms", "task": "transcribe"},
+                generate_kwargs=gen_kwargs,
             )
             dur = float(len(audio) / max(1, sr))
             segs: list[dict] = []
@@ -157,24 +168,119 @@ def transcribe(wav: Path, log: Callable[[str], None], model_key: str = "parakeet
 
         m = _model.with_vad(_vad, max_speech_duration_s=30)
         segs = []
-        for s in m.recognize(str(wav)):
+        rec_kwargs = {}
+        if spec["loader"] == "whisper" and asr_language in ("ms", "en"):
+            rec_kwargs["language"] = asr_language
+        for s in m.recognize(str(wav), **rec_kwargs):
             text = (s.text or "").strip()
             if text:
                 segs.append({"start": float(s.start), "end": float(s.end), "text": text})
     return segs
 
 
+def _load_diarizer(log: Callable[[str], None]):
+    global _diarizer
+    if _diarizer is not None:
+        return _diarizer
+    import shutil
+    from huggingface_hub import hf_hub_download
+    import sherpa_onnx
+
+    paths: dict[str, Path] = {}
+    for key, spec in DIARIZATION_MODELS.items():
+        dst: Path = spec["path"]
+        if not dst.exists():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            log(f"Downloading speaker diarization {key} model (first run only)…")
+            cached = Path(hf_hub_download(repo_id=spec["repo"], filename=spec["filename"]))
+            shutil.copyfile(cached, dst)
+        paths[key] = dst
+
+    cfg = sherpa_onnx.OfflineSpeakerDiarizationConfig(
+        segmentation=sherpa_onnx.OfflineSpeakerSegmentationModelConfig(
+            pyannote=sherpa_onnx.OfflineSpeakerSegmentationPyannoteModelConfig(
+                model=str(paths["segmentation"]),
+            ),
+            num_threads=2,
+            debug=False,
+        ),
+        embedding=sherpa_onnx.SpeakerEmbeddingExtractorConfig(
+            model=str(paths["embedding"]),
+            num_threads=2,
+        ),
+        clustering=sherpa_onnx.FastClusteringConfig(
+            num_clusters=-1,
+            threshold=0.5,
+        ),
+        min_duration_on=0.3,
+        min_duration_off=0.5,
+    )
+    _diarizer = sherpa_onnx.OfflineSpeakerDiarization(cfg)
+    return _diarizer
+
+
+def diarize(wav: Path, log: Callable[[str], None]) -> list[dict]:
+    """Return [{'start','end','speaker'}] speaker segments using local ONNX diarization."""
+    with _lock:
+        diarizer = _load_diarizer(log)
+        audio, sr = _read_wav_float32(wav)
+        if len(audio) == 0:
+            return []
+        if sr != diarizer.sample_rate:
+            raise RuntimeError(f"Expected {diarizer.sample_rate}Hz audio for diarization, got {sr}Hz")
+        result = diarizer.process(audio.tolist())
+        segs = result.sort_by_start_time()
+        return [
+            {"start": float(s.start), "end": float(s.end), "speaker": int(s.speaker)}
+            for s in segs
+        ]
+
+
+def assign_speakers(segs: list[dict], speaker_segs: list[dict]) -> list[dict]:
+    """Assign 'Speaker N' labels to ASR segments by max overlap (or nearest speaker turn)."""
+    if not segs or not speaker_segs:
+        return segs
+    speaker_map: dict[int, str] = {}
+    out: list[dict] = []
+    for seg in segs:
+        s0, s1 = float(seg["start"]), float(seg.get("end", seg["start"]))
+        if s1 <= s0:
+            s1 = s0 + 0.1
+        best_spk = None
+        best_overlap = 0.0
+        for sp in speaker_segs:
+            ov = min(s1, sp["end"]) - max(s0, sp["start"])
+            if ov > best_overlap:
+                best_overlap = ov
+                best_spk = sp["speaker"]
+        if best_spk is None:
+            mid = 0.5 * (s0 + s1)
+            nearest = min(
+                speaker_segs,
+                key=lambda sp: min(abs(mid - sp["start"]), abs(mid - sp["end"])),
+            )
+            best_spk = nearest["speaker"]
+        if best_spk not in speaker_map:
+            speaker_map[best_spk] = f"Speaker {len(speaker_map) + 1}"
+        out.append({**seg, "speaker": speaker_map[best_spk]})
+    return out
+
+
 def group_segments(segs: list[dict], max_span: float = 40.0, gap: float = 2.5) -> list[dict]:
-    """Merge short segments into paragraph-sized blocks that keep a start time."""
+    """Merge short segments into paragraph-sized blocks that keep a start time (and speaker)."""
     blocks: list[dict] = []
     cur = None
     for s in segs:
         end = s.get("end", s["start"])
-        if cur and (s["start"] - cur["end"] <= gap) and (s["start"] - cur["start"] < max_span):
+        spk = s.get("speaker")
+        same_spk = cur is not None and cur.get("speaker") == spk
+        if cur and same_spk and (s["start"] - cur["end"] <= gap) and (s["start"] - cur["start"] < max_span):
             cur["text"] += " " + s["text"]
             cur["end"] = end
         else:
             cur = {"start": s["start"], "end": end, "text": s["text"]}
+            if spk:
+                cur["speaker"] = spk
             blocks.append(cur)
     return blocks
 

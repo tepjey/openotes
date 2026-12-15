@@ -145,6 +145,7 @@
             <option value="meeting_minutes">Meeting minutes</option>
             <option value="instructions_assignments">Instructions &amp; assignments</option>
             <option value="workshop_walkthrough">Workshop &amp; walkthrough</option>
+            <option value="transcribe_only">Transcribe only (speakers)</option>
           </select>
         </div>
         <label class="switch-chip" title="Let AI pick the best note-taking style or choose manually">
@@ -583,6 +584,7 @@
         <legend>File types</legend>
         <label class="chk"><input type="checkbox" class="o_fmt" value="pdf"> PDF</label>
         <label class="chk"><input type="checkbox" class="o_fmt" value="docx"> Word</label>
+        <label class="chk"><input type="checkbox" class="o_fmt" value="txt"> Plain text (.txt)</label>
         <label class="chk"><input type="checkbox" class="o_fmt" value="md" checked disabled> Markdown</label>
       </fieldset>
     </section>
@@ -597,9 +599,17 @@
         <option value="whisper-large-v3">Whisper Large v3 int8 (99+ languages, ~1.6 GB)</option>
         <option value="malaysian-whisper-v3-turbo">Malaysian Whisper Large v3 Turbo (Malay / Manglish, ~1.6 GB)</option>
       </select>
+      <label for="o_asr_lang">Speech language</label>
+      <select id="o_asr_lang">
+        <option value="auto">Auto-detect</option>
+        <option value="ms-en">Malay + English (Manglish)</option>
+        <option value="ms">Malay</option>
+        <option value="en">English</option>
+      </select>
       <label for="o_vision">Diagrams &amp; images</label>
       <select id="o_vision"><option value="cloud">Describe with the selected AI</option><option value="off">OCR only, no descriptions</option></select>
       <label class="chk"><input type="checkbox" id="o_ts"> Include timestamps in the timeline</label>
+      <label class="chk"><input type="checkbox" id="o_diarize"> Auto-detect speakers in Transcribe only</label>
       <label class="chk"><input type="checkbox" id="o_analyze"> Analyse frames for text and diagrams</label>
       <label class="chk"><input type="checkbox" id="o_shots"> Embed key screenshots and slide figures</label>
     </section>

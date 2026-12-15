@@ -57,6 +57,19 @@ ASR_MODELS = {
     },
 }
 
+DIARIZATION_MODELS = {
+    "segmentation": {
+        "repo": "csukuangfj/sherpa-onnx-pyannote-segmentation-3-0",
+        "filename": "model.onnx",
+        "path": MODELS / "diarization" / "pyannote-segmentation-3-0.onnx",
+    },
+    "embedding": {
+        "repo": "csukuangfj/speaker-embedding-models",
+        "filename": "3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx",
+        "path": MODELS / "diarization" / "3dspeaker_eres2net_base.onnx",
+    },
+}
+
 for p in (DATA, JOBS, RECORDINGS, MODELS):
     p.mkdir(parents=True, exist_ok=True)
 
@@ -72,6 +85,8 @@ DEFAULTS = {
     "vision_backend": "cloud",           # cloud (same provider) | off
     "transcript_mode": "auto",           # auto | parakeet | captions
     "asr_model": "parakeet-v3",          # key of ASR_MODELS
+    "asr_language": "auto",              # auto | ms-en | ms | en
+    "diarize": True,                     # auto-detect speakers in transcribe_only mode
     "output_mode": "auto",               # auto (AI suggests) | any key of prompts.MODES
     "note_style": "auto",                # auto (AI picks) | any key of prompts.STYLES
     "timestamps": True,                  # time prefixes in the "What happened" timeline
